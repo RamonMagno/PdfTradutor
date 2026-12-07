@@ -1,0 +1,43 @@
+namespace PdfTranslator.Domain.Ai;
+
+/// <summary>Uma conexão com um provedor de IA: onde fica (URL) e como autenticar (chave).</summary>
+public class AiConnection
+{
+    public Guid Id { get; private set; } = Guid.NewGuid();
+    public string Name { get; private set; } = "";
+    public AiProvider Provider { get; private set; }
+    public string? BaseUrl { get; private set; }
+    /// <summary>Chave já protegida (criptografada) pela Application; o domínio nunca vê o texto puro.</summary>
+    public string? ProtectedApiKey { get; private set; }
+    public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
+
+    private AiConnection() { } // EF
+
+    public AiConnection(string name, AiProvider provider, string? baseUrl, string? protectedApiKey)
+    {
+        Provider = provider;
+        Update(name, baseUrl);
+        SetApiKey(protectedApiKey);
+    }
+
+    public string EffectiveBaseUrl => BaseUrl ?? AiProviders.DefaultBaseUrl(Provider)!;
+
+    public void Update(string name, string? baseUrl)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new DomainException("Informe um nome para a conexão.");
+        baseUrl = string.IsNullOrWhiteSpace(baseUrl) ? null : baseUrl.Trim().TrimEnd('/');
+        if (baseUrl == null && AiProviders.DefaultBaseUrl(Provider) == null)
+            throw new DomainException($"O provedor {Provider} exige a URL da API.");
+        if (baseUrl != null && !(Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
+            throw new DomainException("A URL da API deve começar com http:// ou https://.");
+        Name = name.Trim();
+        BaseUrl = baseUrl;
+    }
+
+    public void SetApiKey(string? protectedApiKey)
+    {
+        if (protectedApiKey == null && AiProviders.RequiresApiKey(Provider))
+            throw new DomainException($"O provedor {Provider} exige uma chave de API.");
+        ProtectedApiKey = protectedApiKey;
+    }
+}

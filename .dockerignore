@@ -1,0 +1,6 @@
+**/bin/
+**/obj/
+dados/
+apps/web/node_modules/
+apps/web/dist/
+.impeccable/

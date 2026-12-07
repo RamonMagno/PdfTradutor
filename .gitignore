@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+dados/
+apps/web/node_modules/
+apps/web/dist/
+.vs/
+*.user
+.claude/settings.local.json
+.impeccable/hook.cache.json

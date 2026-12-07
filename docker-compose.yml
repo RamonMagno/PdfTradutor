@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: tradutor
+      POSTGRES_PASSWORD: tradutor
+      POSTGRES_DB: tradutor
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tradutor"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Db: Host=db;Database=tradutor;Username=tradutor;Password=tradutor
+      LmStudio__Url: http://172.28.128.1:1234 # só na primeira subida: vira a conexão "LM Studio" em /ai/connections. Depois pode remover.
+      Dados: /dados
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./dados:/dados # PDFs enviados e traduzidos, visíveis em PdfTradutor\dados no Windows
+    restart: unless-stopped
+
+volumes:
+  pgdata:

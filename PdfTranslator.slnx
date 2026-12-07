@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/apps/" />
+  <Folder Name="/apps/api/">
+    <Project Path="apps/api/PdfTranslator.Api/PdfTranslator.Api.csproj" />
+    <Project Path="apps/api/PdfTranslator.Application/PdfTranslator.Application.csproj" />
+    <Project Path="apps/api/PdfTranslator.Domain/PdfTranslator.Domain.csproj" />
+    <Project Path="apps/api/PdfTranslator.Infrastructure/PdfTranslator.Infrastructure.csproj" />
+    <Project Path="apps/api/PdfTranslator.Tests/PdfTranslator.Tests.csproj" />
+  </Folder>
+</Solution>

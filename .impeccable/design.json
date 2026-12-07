@@ -1,0 +1,526 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T05:57:16+00:00",
+  "title": "Design System: PdfTradutor",
+  "extensions": {
+    "colorMeta": {
+      "fundo": {
+        "role": "neutral",
+        "displayName": "Ground",
+        "canonical": "#f6f6f3",
+        "tonalRamp": [
+          "#292923",
+          "#49493c",
+          "#6a6a53",
+          "#8b8b69",
+          "#a4a489",
+          "#bbbbaa",
+          "#d5d5cd",
+          "#f3f3f1"
+        ],
+        "cssVar": "--fundo",
+        "perTheme": {
+          "claro": "#f6f6f3",
+          "escuro": "#131517",
+          "salvia": "#e2e7df",
+          "argila": "#ebe2db",
+          "nevoa": "#e0e5eb"
+        }
+      },
+      "superficie": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5e5e5e",
+          "#7a7a7a",
+          "#969696",
+          "#b2b2b2",
+          "#d1d1d1",
+          "#f2f2f2"
+        ],
+        "cssVar": "--superficie",
+        "perTheme": {
+          "claro": "#ffffff",
+          "escuro": "#1a1d20",
+          "salvia": "#edf0ea",
+          "argila": "#f4eee9",
+          "nevoa": "#ecf0f4"
+        }
+      },
+      "campo": {
+        "role": "neutral",
+        "displayName": "Field",
+        "canonical": "#fafaf8",
+        "tonalRamp": [
+          "#2a2a23",
+          "#4a4a3a",
+          "#6c6c51",
+          "#8e8e66",
+          "#a6a687",
+          "#bcbca9",
+          "#d6d6cc",
+          "#f3f3f1"
+        ],
+        "cssVar": "--campo",
+        "perTheme": {
+          "claro": "#fafaf8",
+          "escuro": "#16181b",
+          "salvia": "#e7ebe4",
+          "argila": "#efe7e1",
+          "nevoa": "#e6ebf0"
+        }
+      },
+      "linha": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#e3e3de",
+        "tonalRamp": [
+          "#282824",
+          "#46463e",
+          "#656558",
+          "#848471",
+          "#9e9e8f",
+          "#b7b7ae",
+          "#d3d3cf",
+          "#f3f3f2"
+        ],
+        "cssVar": "--linha",
+        "perTheme": {
+          "claro": "#e3e3de",
+          "escuro": "#2a2e33",
+          "salvia": "#d0d8cc",
+          "argila": "#dfd2c8",
+          "nevoa": "#cfd7e0"
+        }
+      },
+      "linha-forte": {
+        "role": "neutral",
+        "displayName": "Strong Hairline",
+        "canonical": "#cfcfc8",
+        "tonalRamp": [
+          "#282825",
+          "#46463f",
+          "#646459",
+          "#838372",
+          "#9d9d90",
+          "#b6b6af",
+          "#d3d3cf",
+          "#f3f3f2"
+        ],
+        "cssVar": "--linha-forte",
+        "perTheme": {
+          "claro": "#cfcfc8",
+          "escuro": "#3a3f45",
+          "salvia": "#b9c3b4",
+          "argila": "#cbbbaf",
+          "nevoa": "#b7c2ce"
+        }
+      },
+      "texto": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1f2124",
+        "tonalRamp": [
+          "#252628",
+          "#3f4246",
+          "#585d64",
+          "#717983",
+          "#8f959d",
+          "#aeb2b7",
+          "#cfd1d3",
+          "#f2f2f3"
+        ],
+        "cssVar": "--texto",
+        "perTheme": {
+          "claro": "#1f2124",
+          "escuro": "#e6e8eb",
+          "salvia": "#25302a",
+          "argila": "#34281f",
+          "nevoa": "#242c37"
+        }
+      },
+      "texto-2": {
+        "role": "neutral",
+        "displayName": "Quiet Ink",
+        "canonical": "#61656b",
+        "tonalRamp": [
+          "#252627",
+          "#404245",
+          "#5a5e62",
+          "#757980",
+          "#92969b",
+          "#b0b2b5",
+          "#d0d1d2",
+          "#f2f2f3"
+        ],
+        "cssVar": "--texto-2",
+        "perTheme": {
+          "claro": "#61656b",
+          "escuro": "#9aa1a9",
+          "salvia": "#55625a",
+          "argila": "#6a584c",
+          "nevoa": "#545f6d"
+        }
+      },
+      "acento": {
+        "role": "primary",
+        "displayName": "Accent",
+        "canonical": "#3e5c7e",
+        "tonalRamp": [
+          "#1f262e",
+          "#324152",
+          "#435d79",
+          "#5278a3",
+          "#7794b6",
+          "#9fb1c6",
+          "#c7d0db",
+          "#f0f2f4"
+        ],
+        "cssVar": "--acento",
+        "perTheme": {
+          "claro": "#3e5c7e",
+          "escuro": "#9db7d6",
+          "salvia": "#4d6b55",
+          "argila": "#87604b",
+          "nevoa": "#4c6381"
+        }
+      },
+      "sobre-acento": {
+        "role": "primary",
+        "displayName": "On Accent",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5e5e5e",
+          "#7a7a7a",
+          "#969696",
+          "#b2b2b2",
+          "#d1d1d1",
+          "#f2f2f2"
+        ],
+        "cssVar": "--sobre-acento",
+        "perTheme": {
+          "claro": "#ffffff",
+          "escuro": "#12161b",
+          "salvia": "#f3f6f1",
+          "argila": "#fbf6f2",
+          "nevoa": "#f4f7fa"
+        }
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "Done",
+        "canonical": "#2f7a52",
+        "tonalRamp": [
+          "#1c3026",
+          "#2d5741",
+          "#3b825c",
+          "#45af77",
+          "#6dc094",
+          "#99ccb1",
+          "#c5ded0",
+          "#f0f5f2"
+        ],
+        "cssVar": "--ok",
+        "perTheme": {
+          "claro": "#2f7a52",
+          "escuro": "#7cc49b",
+          "salvia": "#2d6c46",
+          "argila": "#3b6948",
+          "nevoa": "#2e6a51"
+        }
+      },
+      "erro": {
+        "role": "status",
+        "displayName": "Error",
+        "canonical": "#b23b3b",
+        "tonalRamp": [
+          "#311b1b",
+          "#5a2b2b",
+          "#863636",
+          "#b63e3e",
+          "#c56868",
+          "#d09595",
+          "#dfc3c3",
+          "#f5efef"
+        ],
+        "cssVar": "--erro",
+        "perTheme": {
+          "claro": "#b23b3b",
+          "escuro": "#ee8c8c",
+          "salvia": "#a33f3a",
+          "argila": "#a13c33",
+          "nevoa": "#a33d43"
+        }
+      },
+      "pausa": {
+        "role": "status",
+        "displayName": "Paused",
+        "canonical": "#8a6516",
+        "tonalRamp": [
+          "#362c16",
+          "#654f20",
+          "#987325",
+          "#d19a24",
+          "#daaf53",
+          "#ddc288",
+          "#e6d9bd",
+          "#f7f4ee"
+        ],
+        "cssVar": "--pausa",
+        "perTheme": {
+          "claro": "#8a6516",
+          "escuro": "#dcb46a",
+          "salvia": "#82601a",
+          "argila": "#80601c",
+          "nevoa": "#7b601f"
+        }
+      }
+    },
+    "themes": {
+      "attribute": "data-tema on <html>",
+      "default": "claro",
+      "initial": "localStorage 'tema', else prefers-color-scheme (dark -> escuro, light -> claro)",
+      "list": [
+        {
+          "id": "claro",
+          "name": "Claro",
+          "colorScheme": "light"
+        },
+        {
+          "id": "escuro",
+          "name": "Escuro",
+          "colorScheme": "dark"
+        },
+        {
+          "id": "salvia",
+          "name": "Sálvia",
+          "colorScheme": "light",
+          "finish": "matte"
+        },
+        {
+          "id": "argila",
+          "name": "Argila",
+          "colorScheme": "light",
+          "finish": "matte"
+        },
+        {
+          "id": "nevoa",
+          "name": "Névoa",
+          "colorScheme": "light",
+          "finish": "matte"
+        }
+      ]
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "Title",
+        "purpose": "Product name in the top bar."
+      },
+      "title-sm": {
+        "displayName": "Title Sm",
+        "purpose": "Card headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text; file names at weight 500."
+      },
+      "body-sm": {
+        "displayName": "Body Sm",
+        "purpose": "Summary, counts, timestamps, footer, inline errors."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons."
+      },
+      "label-sm": {
+        "displayName": "Label Sm",
+        "purpose": "Table headers and status pills."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Uppercase language code chip."
+      }
+    },
+    "shadows": [
+      {
+        "name": "swatch-selected-ring",
+        "value": "0 0 0 2px var(--superficie), 0 0 0 3px var(--texto-2)",
+        "purpose": "Halo on the selected theme swatch. A ring, not elevation."
+      },
+      {
+        "name": "queued-dot",
+        "value": "inset 0 0 0 1.5px currentColor",
+        "purpose": "Hollow status dot for queued orders."
+      }
+    ],
+    "focus": {
+      "value": "outline: 2px solid var(--acento); outline-offset: 2px",
+      "purpose": "Global focus ring; 3px offset on theme swatches."
+    },
+    "motion": [
+      {
+        "name": "control",
+        "value": "150ms ease-out",
+        "purpose": "Button, field and swatch state changes."
+      },
+      {
+        "name": "surface",
+        "value": "200ms ease-out",
+        "purpose": "Theme swap background/border transitions and row hover."
+      },
+      {
+        "name": "progress",
+        "value": "600ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Progress bar width."
+      },
+      {
+        "name": "pulse",
+        "value": "1.6s ease-in-out infinite",
+        "purpose": "Translating status dot; off under reduced motion."
+      },
+      {
+        "name": "shimmer",
+        "value": "1.4s linear infinite",
+        "purpose": "Skeleton rows; off under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "52rem",
+        "purpose": "Table becomes stacked grid rows."
+      }
+    ],
+    "container": {
+      "maxWidth": "72rem",
+      "padding": "1.75rem clamp(1rem, 4vw, 2.5rem) 3rem"
+    }
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default outlined action: Atualizar, Pausar, Retomar, partial download.",
+      "html": "<button class=\"ds-btn\">Pausar</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; height: 2.25rem; padding: 0 0.9rem; font-family: Manrope, system-ui, \"Segoe UI\", sans-serif; font-weight: 500; font-size: 0.875rem; line-height: 1; color: var(--texto, #1f2124); background: transparent; border: 1px solid var(--linha-forte, #cfcfc8); border-radius: 8px; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; } .ds-btn:hover { background: color-mix(in srgb, var(--texto, #1f2124) 6%, transparent); border-color: var(--texto-2, #61656b); } .ds-btn:active { background: color-mix(in srgb, var(--texto, #1f2124) 10%, transparent); } .ds-btn:focus-visible { outline: 2px solid var(--acento, #3e5c7e); outline-offset: 2px; }"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one accent action: Enviar, and download on a finished order.",
+      "html": "<button class=\"ds-btn ds-btn-primario\">Enviar</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; height: 2.25rem; padding: 0 0.9rem; font-family: Manrope, system-ui, \"Segoe UI\", sans-serif; font-weight: 500; font-size: 0.875rem; line-height: 1; color: var(--texto, #1f2124); background: transparent; border: 1px solid var(--linha-forte, #cfcfc8); border-radius: 8px; cursor: pointer; transition: background-color 150ms ease-out, border-color 150ms ease-out; } .ds-btn:hover { background: color-mix(in srgb, var(--texto, #1f2124) 6%, transparent); border-color: var(--texto-2, #61656b); } .ds-btn:active { background: color-mix(in srgb, var(--texto, #1f2124) 10%, transparent); } .ds-btn:focus-visible { outline: 2px solid var(--acento, #3e5c7e); outline-offset: 2px; } .ds-btn-primario { color: var(--sobre-acento, #fff); background: var(--acento, #3e5c7e); border-color: var(--acento, #3e5c7e); } .ds-btn-primario:hover { background: color-mix(in srgb, var(--acento, #3e5c7e) 88%, var(--texto, #1f2124)); border-color: var(--acento, #3e5c7e); }"
+    },
+    {
+      "name": "Select",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Field-filled select with a gradient-drawn arrow.",
+      "html": "<select class=\"ds-select\"><option>Português</option><option>English</option></select>",
+      "css": ".ds-select { appearance: none; font-family: Manrope, system-ui, \"Segoe UI\", sans-serif; font-size: 0.9375rem; color: var(--texto, #1f2124); background-color: var(--campo, #fafaf8); border: 1px solid var(--linha-forte, #cfcfc8); border-radius: 8px; height: 2.5rem; padding: 0 2.4rem 0 0.85rem; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, var(--texto-2, #61656b) 50%), linear-gradient(-45deg, transparent 50%, var(--texto-2, #61656b) 50%); background-size: 5px 5px; background-repeat: no-repeat; background-position: right 1.1rem center, right calc(1.1rem - 5px) center; transition: border-color 150ms ease-out; } .ds-select:hover { border-color: var(--texto-2, #61656b); } .ds-select:focus-visible { outline: 2px solid var(--acento, #3e5c7e); outline-offset: 2px; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat surface sheet with hairline border.",
+      "html": "<section class=\"ds-cartao\"><h2 class=\"ds-h2\">Novo pedido</h2><p>Envie um PDF para traduzir.</p></section>",
+      "css": ".ds-cartao { font-family: Manrope, system-ui, \"Segoe UI\", sans-serif; color: var(--texto, #1f2124); background: var(--superficie, #fff); border: 1px solid var(--linha, #e3e3de); border-radius: 14px; padding: 1.25rem 1.5rem; } .ds-h2 { font-size: 1rem; font-weight: 600; margin: 0 0 0.85rem; }"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Dot plus word on an 11% tint of the state's ink.",
+      "html": "<span class=\"ds-estado ds-trad\"><i class=\"ds-marca\"></i>Traduzindo</span> <span class=\"ds-estado ds-ok\"><i class=\"ds-marca\"></i>Concluído</span> <span class=\"ds-estado ds-fila\"><i class=\"ds-marca\"></i>Na fila</span>",
+      "css": ".ds-estado { --c: var(--texto-2, #61656b); display: inline-flex; align-items: center; gap: 0.4rem; font-family: Manrope, system-ui, \"Segoe UI\", sans-serif; font-size: 0.8125rem; font-weight: 500; color: var(--c); padding: 0.2rem 0.6rem 0.2rem 0.5rem; border-radius: 999px; background: color-mix(in srgb, var(--c) 11%, transparent); } .ds-marca { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; } .ds-trad { --c: var(--acento, #3e5c7e); } .ds-trad .ds-marca { animation: ds-pulso 1.6s ease-in-out infinite; } .ds-ok { --c: var(--ok, #2f7a52); } .ds-fila .ds-marca { background: none; box-shadow: inset 0 0 0 1.5px currentColor; } @keyframes ds-pulso { 50% { opacity: 0.35; } } @media (prefers-reduced-motion: reduce) { .ds-trad .ds-marca { animation: none; } }"
+    },
+    {
+      "name": "Language Chip",
+      "kind": "chip",
+      "refersTo": "language-chip",
+      "description": "Outlined uppercase target-language code.",
+      "html": "<span class=\"ds-codigo\">EN</span>",
+      "css": ".ds-codigo { display: inline-block; min-width: 2.25rem; text-align: center; font-family: Manrope, system-ui, \"Segoe UI\", sans-serif; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; color: var(--texto, #1f2124); padding: 0.15rem 0.45rem; border: 1px solid var(--linha-forte, #cfcfc8); border-radius: 6px; }"
+    },
+    {
+      "name": "Progress Bar",
+      "kind": "custom",
+      "refersTo": "progress-bar",
+      "description": "4px pill track with accent fill and a quiet page count.",
+      "html": "<span class=\"ds-prog\"><i style=\"width:62%\"></i></span><span class=\"ds-num\">31/50</span>",
+      "css": ".ds-prog { display: inline-block; vertical-align: middle; width: 8rem; height: 4px; margin-right: 0.65rem; border-radius: 999px; overflow: hidden; background: var(--linha, #e3e3de); } .ds-prog i { display: block; height: 100%; border-radius: inherit; background: var(--acento, #3e5c7e); transition: width 600ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-num { font-family: Manrope, system-ui, \"Segoe UI\", sans-serif; color: var(--texto-2, #61656b); font-size: 0.875rem; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Theme Switcher",
+      "kind": "nav",
+      "refersTo": "theme-switcher",
+      "description": "Pill tray of diagonal surface/accent swatches, one per theme.",
+      "html": "<div class=\"ds-temas\" role=\"radiogroup\" aria-label=\"Tema\"><button class=\"ds-sw\" role=\"radio\" aria-checked=\"true\" style=\"--s:#ffffff;--a:#3e5c7e\" title=\"Claro\"></button><button class=\"ds-sw\" role=\"radio\" aria-checked=\"false\" style=\"--s:#1a1d20;--a:#9db7d6\" title=\"Escuro\"></button><button class=\"ds-sw\" role=\"radio\" aria-checked=\"false\" style=\"--s:#edf0ea;--a:#4d6b55\" title=\"Sálvia\"></button><button class=\"ds-sw\" role=\"radio\" aria-checked=\"false\" style=\"--s:#f4eee9;--a:#87604b\" title=\"Argila\"></button><button class=\"ds-sw\" role=\"radio\" aria-checked=\"false\" style=\"--s:#ecf0f4;--a:#4c6381\" title=\"Névoa\"></button></div>",
+      "css": ".ds-temas { display: inline-flex; gap: 0.4rem; padding: 0.3rem; border: 1px solid var(--linha, #e3e3de); border-radius: 999px; background: var(--superficie, #fff); } .ds-sw { width: 1.5rem; height: 1.5rem; padding: 0; border-radius: 50%; cursor: pointer; border: 1px solid color-mix(in srgb, var(--texto, #1f2124) 18%, transparent); background: linear-gradient(135deg, var(--s) 50%, var(--a) 50%); transition: transform 150ms ease-out, box-shadow 150ms ease-out; } .ds-sw:hover { transform: scale(1.08); } .ds-sw[aria-checked=\"true\"] { box-shadow: 0 0 0 2px var(--superficie, #fff), 0 0 0 3px var(--texto-2, #61656b); } .ds-sw:focus-visible { outline: 2px solid var(--acento, #3e5c7e); outline-offset: 3px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Ledger",
+    "overview": "A single working screen for a small group: send a PDF, watch it move, pause it, download it. The system is deliberately calm. Every surface is a flat sheet outlined by a 1px hairline, corners are softly rounded, and colour is reduced to one accent per theme plus three status inks. Nothing shouts; information density comes from a clean table, not from decoration.\n\nThe identity lives in structure, not in palette. Five themes (Claro, Escuro, and the matte Sálvia, Argila, Névoa) redefine only the twelve colour tokens; every size, radius, weight and spacing is shared. A theme is a change of paper, never a change of layout. The initial theme comes from the stored choice, otherwise from `prefers-color-scheme` (Escuro for dark, Claro for light), and the swap animates the page background over 200ms.\n\nThis world replaced a loud timetable/goldenrod world the user rejected as exaggerated. Heavy condensed type, saturated fills and theatrical contrast are confirmed rejections.",
+    "keyCharacteristics": [
+      "Hairline 1px borders on every container, control and row divider.",
+      "Two-step radius: 14px on cards, 8px on controls, full pill on status and progress.",
+      "One typeface, Manrope variable, at 400-600 with tabular numerals everywhere.",
+      "Colour is tokens only; five themes swap twelve custom properties on `<html data-tema>`.",
+      "Flat surfaces; depth comes from the fundo/superficie tonal step and the hairline."
+    ],
+    "rules": [
+      {
+        "name": "The Tokens-Only Theme Rule",
+        "body": "A theme redefines the twelve colour properties and nothing else. No theme may change a size, radius, weight or layout.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Accent Rule",
+        "body": "Each theme has exactly one accent. Status inks are reserved for status and never decorate.",
+        "section": "colors"
+      },
+      {
+        "name": "The Soft Ink Rule",
+        "body": "Tints are mixed from the token, never new hexes: pills at 11% of their ink, in-progress rows at 7% of the accent, hover at 3-6% of text, pressed at 10%.",
+        "section": "colors"
+      },
+      {
+        "name": "The No-Display Rule",
+        "body": "There is no display size. The largest text is 1.125rem; hierarchy comes from weight and quiet ink, not scale.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "`font-variant-numeric: tabular-nums` is set on body and inherited everywhere.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Not Shadow Rule",
+        "body": "Separate with a 1px line or a tonal step. Never lift a surface with a shadow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** outline every container and control with a 1px hairline (linha for surfaces and dividers, linha-forte for controls).",
+      "**Do** keep the radius pair: 14px cards, 8px controls, pill for status and progress.",
+      "**Do** express a new theme as the same twelve tokens on `[data-tema]`, and add its swatch pair to the switcher.",
+      "**Do** derive tints with `color-mix` from the existing tokens.",
+      "**Do** keep motion short and eased out (150ms controls, 200ms surfaces and theme swap) and disable looping animation under `prefers-reduced-motion`."
+    ],
+    "donts": [
+      "**Don't** add drop shadows or elevated surfaces.",
+      "**Don't** introduce a second accent or use status inks decoratively.",
+      "**Don't** use heavy or condensed display type, saturated colour fields or high-drama contrast; the user rejected that world as exaggerated.",
+      "**Don't** let a theme change anything other than colour."
+    ]
+  }
+}

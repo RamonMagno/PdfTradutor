@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Núcleo: sem dependências de pacotes nem de outros projetos. -->
+</Project>
