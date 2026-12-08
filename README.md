@@ -15,7 +15,7 @@ apps/
   api/
     PdfTranslator.Domain/          regras de negócio, sem dependências
       Translations/                Translation (estados e transições), Segment, Languages, StatusNames
-      Documents/                   Element: título, parágrafo, imagem... de uma página
+      Documents/                   Element, ElementLink, DocumentPage, DocumentBookmark, DocumentContent
       Ai/                          AiConnection, AiModel, AiProvider (padrão de API)
     PdfTranslator.Application/     casos de uso; depende só do Domain
       Abstractions/                interfaces que a Infrastructure implementa (repositórios, PDF, IA, arquivos, segredos)
@@ -23,7 +23,7 @@ apps/
       Ai/                          AiSettingsService: conexões, modelos, modelo padrão, teste
     PdfTranslator.Infrastructure/  implementações técnicas
       Persistence/                 EF Core + Postgres; Migrations/
-      Pdf/                         PdfReader (PdfPig, guarda a posição de cada bloco; ordem de leitura por XY-cut; tabelas com linhas; fórmulas e diagramas vetoriais recortados como imagem via PDFtoImage; OCR com tesseract em páginas escaneadas) e PdfWriter (QuestPDF, 1 página por página do original, fonte com serifa/mono quando o original usa)
+      Pdf/                         PdfReader (PdfPig, guarda a posição de cada bloco; ordem de leitura por XY-cut; links internos/externos, bookmarks e marcadores vetoriais em .Links.cs; formatação inline **negrito**/*itálico*; tabelas com linhas; fórmulas e diagramas vetoriais recortados como imagem via PDFtoImage; OCR com tesseract em páginas escaneadas) e PdfWriter (QuestPDF, 1 página por página do original, proporção fiel de imagens/capa, rodapé/numeração condicional, links clicáveis, outlines incrementais e fonte com serifa/mono quando o original usa)
       Ai/                          ClaudeClient (SDK Anthropic), OpenAiCompatibleClient, AiClientFactory, criptografia das chaves
       Storage/                     PDFs em disco (pasta Dados)
     PdfTranslator.Api/             host: endpoints HTTP, worker em segundo plano, Program.cs
