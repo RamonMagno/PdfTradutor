@@ -205,10 +205,10 @@ public class PdfReaderTests
             new(ElementType.Caption, "Figura 1. Teste", null, 0, Alignment.Center, new(395, 385, 230, 320), 9),
             new(ElementType.Footnote, "1 Uma nota.", null, 0, Alignment.Justify, new(60, 50, 50, 300), 8),
         ]);
-        Assert.Equal(1f, PdfWriter.FitScale(page));
+        Assert.Equal((1f, PdfWriter.Layout.Positioned), PdfWriter.Fit(page));
         // Texto que já ocupava a página inteira e cresceu na tradução: a página encolhe (até 80%) em vez de transbordar.
         var full = new DocumentPage(595, 842, 50, 545, [P(string.Concat(Enumerable.Repeat("palavra ", 1100)), 800, 50, 545) with { Box = new(800, 60, 50, 545) }]);
-        Assert.InRange(PdfWriter.FitScale(full), .8f, .95f);
+        Assert.InRange(PdfWriter.Fit(full).Scale, .8f, .95f);
         var bytes = new PdfWriter().Write([page]);
         using var pdf = UglyToad.PdfPig.PdfDocument.Open(bytes);
         Assert.Equal(1, pdf.NumberOfPages);

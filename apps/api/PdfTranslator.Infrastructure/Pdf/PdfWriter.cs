@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 using PdfTranslator.Application.Abstractions;
+using PdfTranslator.Domain;
 using PdfTranslator.Domain.Documents;
 using QuestPDF.Drawing;
+using QuestPDF.Drawing.Exceptions;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -13,31 +15,61 @@ namespace PdfTranslator.Infrastructure.Pdf;
 /// (<see cref="Element.Box"/>). O texto traduzido costuma ser maior, então a página tem folga: o conteúdo desce e pode ocupar
 /// metade da margem de baixo; se ainda não couber, a página toda é reduzida em passos até 80% (<see cref="Scales"/>); o que
 /// ainda sobrar continua numa página extra do mesmo tamanho. Notas de rodapé ficam presas embaixo (Footer).
+/// Página que o QuestPDF não consegue montar (algo que não cabe em página nenhuma) cai para um layout mais simples
+/// (<see cref="Layout"/>), para uma página ruim não derrubar o livro inteiro.
 /// </summary>
 public class PdfWriter : IPdfWriter
 {
     internal static readonly float[] Scales = [1f, .95f, .9f, .85f, .8f];
 
+    /// <summary>Positioned: cada bloco no lugar e notas no Footer. NotesInBody: notas no fim do texto (o Footer não continua
+    /// na página seguinte, então notas altas demais não cabem nele). Simple: blocos empilhados na largura toda, sem os vãos
+    /// do original, notas no fim; tudo pode continuar na página seguinte.</summary>
+    internal enum Layout { Positioned, NotesInBody, Simple }
+
     public byte[] Write(List<DocumentPage> pages)
     {
-        var scales = pages.Select(FitScale).ToList();
-        return Document.Create(doc => { for (int i = 0; i < pages.Count; i++) { var k = i; doc.Page(pg => Page(pg, pages[k], scales[k])); } }).GeneratePdf();
+        var fits = pages.Select((p, i) => FitPage(p, i + 1)).ToList();
+        try { return Document.Create(doc => { for (int i = 0; i < pages.Count; i++) { var k = i; doc.Page(pg => Page(pg, pages[k], fits[k])); } }).GeneratePdf(); }
+        catch (DocumentLayoutException e) { throw Unbuildable("o PDF traduzido", e); }
     }
+
+    static (float, Layout) FitPage(DocumentPage p, int number)
+    {
+        try { return Fit(p); }
+        catch (DocumentLayoutException e) { throw Unbuildable($"a página {number} do PDF traduzido", e); }
+    }
+
+    // Os trechos já estão salvos: "Retomar" só remonta o PDF, não traduz de novo.
+    static DomainException Unbuildable(string what, Exception e) =>
+        new($"Não foi possível montar {what}: há um bloco que não cabe na página. A tradução está salva; use \"Retomar\" depois de atualizar o app.", e);
 
     // Mede de verdade: gera a página sozinha em cada escala e fica com a primeira que cabe em 1 página.
     // A fonte e a entrelinha do QuestPDF não são as do original, então contar caracteres não basta.
-    internal static float FitScale(DocumentPage p)
+    // Layout que não monta (DocumentLayoutException) passa para o seguinte; o Simple só falha se um bloco sozinho não cabe.
+    internal static (float Scale, Layout Layout) Fit(DocumentPage p)
     {
-        foreach (var s in Scales)
+        foreach (var layout in new[] { Layout.Positioned, Layout.NotesInBody })
         {
-            var bytes = Document.Create(doc => doc.Page(pg => Page(pg, p, s))).GeneratePdf();
-            using var pdf = UglyToad.PdfPig.PdfDocument.Open(bytes);
-            if (pdf.NumberOfPages == 1) return s;
+            if (layout == Layout.NotesInBody && !p.Elements.Any(e => e.Type == ElementType.Footnote)) continue;
+            try
+            {
+                foreach (var s in Scales) if (PageCount(p, (s, layout)) == 1) return (s, layout);
+                return (Scales[^1], layout);
+            }
+            catch (DocumentLayoutException) { }
         }
-        return Scales[^1];
+        PageCount(p, (1f, Layout.Simple));
+        return (1f, Layout.Simple);
     }
 
-    static void Page(PageDescriptor pg, DocumentPage p, float scale)
+    static int PageCount(DocumentPage p, (float, Layout) fit)
+    {
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(Document.Create(doc => doc.Page(pg => Page(pg, p, fit))).GeneratePdf());
+        return pdf.NumberOfPages;
+    }
+
+    static void Page(PageDescriptor pg, DocumentPage p, (float Scale, Layout Layout) fit)
     {
         var body = p.Elements.Where(e => e.Type != ElementType.Footnote).ToList();
         var notes = p.Elements.Where(e => e.Type == ElementType.Footnote).ToList();
@@ -53,13 +85,31 @@ public class PdfWriter : IPdfWriter
         pg.MarginLeft((float)left);
         pg.MarginRight((float)(p.Width - right));
         pg.DefaultTextStyle(s => s.FontSize(11));
-        pg.Content().Scale(scale).Column(col => Place(col, body, left, right - left, p.Height));
+        bool notesInFooter = fit.Layout == Layout.Positioned;
+        pg.Content().Scale(fit.Scale).Column(col =>
+        {
+            if (fit.Layout == Layout.Simple) foreach (var e in body) Simple(col.Item().PaddingTop(4), e);
+            else Place(col, body, left, right - left, p.Height);
+            if (!notesInFooter) Notes(col.Item().PaddingTop(8), notes);
+        });
         pg.Footer().Column(col =>
         {
-            if (notes.Count > 0) col.Item().PaddingTop(4).Width(120).LineHorizontal(0.5f);
-            foreach (var n in notes) Text(Style(col.Item(), n), n, 8.5, t => Aligned(t, n.Alignment));
+            if (notesInFooter) Notes(col.Item(), notes);
             col.Item().AlignCenter().Text(t => t.CurrentPageNumber().FontSize(8));
         });
+    }
+
+    static void Notes(IContainer c, List<Element> notes) => c.Column(col =>
+    {
+        if (notes.Count > 0) col.Item().PaddingTop(4).Width(120).LineHorizontal(0.5f);
+        foreach (var n in notes) Text(Style(col.Item(), n), n, 8.5, t => Aligned(t, n.Alignment));
+    });
+
+    // Layout de emergência: o bloco na largura toda, sem posição nem vão do original.
+    static void Simple(IContainer c, Element e)
+    {
+        if (e.Type == ElementType.Image) c.MaxHeight((float)e.Box!.Height).Image(e.Image!).FitArea();
+        else Render(Style(c, e), e);
     }
 
     // Empilha os elementos mantendo o espaço vertical original entre eles, seguindo o mesmo XY-cut do PdfReader: colunas viram
@@ -100,6 +150,12 @@ public class PdfWriter : IPdfWriter
     // A folga já descontada na Row volta para dentro dos grupos (top + slack), senão a coluna de baixo seria descontada duas vezes.
     static void Columns(ColumnDescriptor col, List<List<Element>> groups, double x0, double width, double prevBottom)
     {
+        // Coluna estreita demais para o que tem dentro (rótulo de diagrama, marcador de lista) não monta: empilha os grupos.
+        if (groups.Any(g => Math.Min(g.Max(e => e.Box!.Right), x0 + width) - Math.Max(g.Min(e => e.Box!.Left), x0) < g.Max(MinWidth)))
+        {
+            foreach (var g in groups) { Place(col, g, x0, width, prevBottom); prevBottom = g.Min(e => e.Box!.Bottom); }
+            return;
+        }
         var top = groups.Max(g => g.Max(e => e.Box!.Top));
         var slack = Slack(groups.SelectMany(g => g));
         col.Item().PaddingTop((float)Math.Max(0, prevBottom - top - slack)).Row(r =>
@@ -115,6 +171,9 @@ public class PdfWriter : IPdfWriter
             }
         });
     }
+
+    // Largura mínima para o bloco montar: uma letra; lista (marcador de 2em), código e tabela (padding das células) pedem mais.
+    static double MinWidth(Element e) => Size(e, 11) * (e.Type is ElementType.ListItem or ElementType.Code or ElementType.Table ? 3 : 1);
 
     // Mesma regra do PdfReader.RowOrder: blocos que se sobrepõem em mais de metade da altura menor estão na mesma linha.
     internal static List<List<Element>> Rows(List<Element> items)
@@ -159,7 +218,7 @@ public class PdfWriter : IPdfWriter
         double w = e.Type switch
         {
             ElementType.Quote => Math.Max(Math.Min(b.Width, width - offset), minW),
-            ElementType.Table => Math.Min(b.Width, width - offset), // a tabela mantém a largura; o texto quebra dentro das células
+            ElementType.Table => Math.Max(Math.Min(b.Width, width - offset), minW), // mantém a largura (o texto quebra nas células), mas não menos que 6em
             _ => width - offset,
         };
         Render(Style(c.PaddingLeft((float)offset).Width((float)w), e), e);
