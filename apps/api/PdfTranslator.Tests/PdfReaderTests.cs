@@ -87,7 +87,7 @@ public class PdfReaderTests
         var bytes = Document.Create(d => d.Page(p => { p.Size(QuestPDF.Helpers.PageSizes.A4); p.Margin(margin); p.Content().Column(content); })).GeneratePdf();
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.pdf");
         File.WriteAllBytes(path, bytes);
-        try { return new PdfReader().Read(path)[0]; }
+        try { return new PdfReader().Read(path).Pages[0]; }
         finally
         {
             File.Delete(path);
@@ -108,7 +108,7 @@ public class PdfReaderTests
         }).GeneratePdf();
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.pdf");
         File.WriteAllBytes(path, bytes);
-        try { Assert.Contains(new PdfReader().Read(path)[0].Elements, e => e.Type == ElementType.Image); }
+        try { Assert.Contains(new PdfReader().Read(path).Pages[0].Elements, e => e.Type == ElementType.Image); }
         finally { File.Delete(path); }
         Assert.False(Directory.Exists(path + ".ocr"));
     }

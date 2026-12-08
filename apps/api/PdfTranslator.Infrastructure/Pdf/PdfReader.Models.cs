@@ -1,10 +1,15 @@
+using PdfTranslator.Domain.Documents;
+
 namespace PdfTranslator.Infrastructure.Pdf;
 
 // Estruturas intermediárias da leitura (não saem do PdfReader).
 public partial class PdfReader
 {
     // Uma linha do PDF. BoldTerm = palavras iniciais em negrito (termo de glossário / título embutido). Mono = fonte de código.
-    internal record Ln(double Top, double Bottom, double Left, double Right, double Size, string Text, string BoldTerm, bool AllBold, bool Mono = false, bool Math = false, bool Serif = false, double Baseline = 0);
+    internal record Ln(double Top, double Bottom, double Left, double Right, double Size, string Text, string BoldTerm, bool AllBold,
+        bool Mono = false, bool Math = false, bool Serif = false, double Baseline = 0,
+        bool AllItalic = false, bool HasBullet = false, ElementLink? LineLink = null, List<StyledWord>? Words = null);
+
     internal record Feat(int Page, double PageH, List<Ln> Lines)
     {
         public double Top => Lines.Max(l => l.Top);
@@ -13,6 +18,9 @@ public partial class PdfReader
         public double Right => Lines.Max(l => l.Right);
         public double Size => R(Lines.Average(l => l.Size));
         public string Text => JoinLines(Lines.Select(l => l.Text));
+        public bool AllBold => Lines.All(l => l.AllBold);
+        public bool AllItalic => Lines.All(l => l.AllItalic);
+        public ElementLink? LineLink => Lines[0].LineLink != null && Lines.All(l => l.LineLink == Lines[0].LineLink) ? Lines[0].LineLink : null;
         // Entrelinha em múltiplos do tamanho da fonte: quartil inferior da distância entre linhas de base seguidas (vãos entre
         // itens e parágrafos dentro do bloco ficam de fora); sem linha de base (OCR), entre topos. 0 com uma linha só.
         public double LineFactor => Lines.Count < 2 || Size <= 0 ? 0

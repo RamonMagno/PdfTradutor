@@ -71,15 +71,35 @@ public class TranslationService(ITranslationRepository repo, ITranslationFiles f
 
         // Mesma chave (página, índice entre os elementos traduzíveis) usada pelo TranslationProcessor ao salvar.
         // Trecho cujo original mudou (leitor de PDF novo) fica no original até o worker traduzir de novo.
-        var pages = reader.Read(files.OriginalPath(id)).Take(t.TranslatedPages).ToList();
+        var doc = reader.Read(files.OriginalPath(id));
+        var pages = doc.Pages.Take(t.TranslatedPages).ToList();
         var done = await repo.GetSegmentsAsync(id, ct);
+        var titles = new Dictionary<(int Page, string Norm), string>();
         for (int p = 0; p < pages.Count; p++)
         {
             var texts = pages[p].Elements.Where(e => e.IsTranslatable).ToList();
             for (int i = 0; i < texts.Count; i++)
-                if (done.TryGetValue((p, i), out var s) && s.Matches(texts[i].Text)) texts[i].Text = s.Text;
+            {
+                var el = texts[i];
+                var orig = el.Text;
+                if (done.TryGetValue((p, i), out var s) && s.Matches(orig))
+                {
+                    el.Text = s.Text;
+                    if (el.HasMarkup && !TranslationProcessor.ValidInlineMarkup(orig, s.Text)) { el.HasMarkup = false; el.InlineLinks = null; }
+                    TranslationProcessor.RecordTitle(titles, p, el, orig, s.Text);
+                }
+            }
         }
-        return new(new MemoryStream(writer.Write(pages)), $"{name}.parcial-{t.TranslatedPages}de{t.TotalPages}.pdf");
+        var flat = TranslationProcessor.FlattenBookmarks(doc.Bookmarks);
+        for (int idx = 0; idx < flat.Count; idx++)
+        {
+            var bm = flat[idx];
+            if (titles.TryGetValue((bm.Page - 1, TranslationProcessor.NormTitle(bm.Title)), out var matched)) bm.Title = matched;
+            else if (done.TryGetValue((-1, idx), out var s) && s.Matches(bm.Title)) bm.Title = s.Text;
+        }
+        List<Domain.Documents.DocumentBookmark> FilterBookmarks(List<Domain.Documents.DocumentBookmark> nodes) =>
+            [.. nodes.Where(n => n.Page >= 1 && n.Page <= pages.Count).Select(n => n with { Children = FilterBookmarks(n.Children) })];
+        return new(new MemoryStream(writer.Write(new(pages, FilterBookmarks(doc.Bookmarks)))), $"{name}.parcial-{t.TranslatedPages}de{t.TotalPages}.pdf");
     }
 
     /// <summary>Capa (primeira página do original) para o cartão da lista.</summary>
