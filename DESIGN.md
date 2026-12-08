@@ -1,23 +1,25 @@
 ---
 name: PdfTradutor
-description: A quiet translation queue drawn in hairlines and soft corners, wearing one of five interchangeable colour themes.
+description: A quiet ForgeLabs translation queue drawn in hairlines and soft corners, in a pearl-white light theme and a deep-navy dark theme.
 colors:
-  fundo: "#f6f6f3"
-  superficie: "#ffffff"
-  campo: "#fafaf8"
-  linha: "#e3e3de"
-  linha-forte: "#cfcfc8"
-  texto: "#1f2124"
-  texto-2: "#61656b"
-  acento: "#3e5c7e"
+  fundo: "#f6f1e7"
+  superficie: "#fffcf6"
+  campo: "#fbf7ef"
+  linha: "#e8dfcf"
+  linha-forte: "#d5c9b4"
+  texto: "#1c2333"
+  texto-2: "#5b6272"
+  acento: "#b44c15"
   sobre-acento: "#ffffff"
-  ok: "#2f7a52"
-  erro: "#b23b3b"
-  pausa: "#8a6516"
+  azul: "#1f4e8c"
+  ouro: "#8d6516"
+  ok: "#2d7550"
+  erro: "#b0304a"
+  pausa: "#1f4e8c"
 typography:
   title:
     fontFamily: "Manrope, system-ui, Segoe UI, sans-serif"
-    fontSize: "1.125rem"
+    fontSize: "1.375rem"
     fontWeight: 600
     letterSpacing: "-0.01em"
   title-sm:
@@ -100,10 +102,14 @@ components:
     rounded: "{rounded.pill}"
     height: "4px"
     width: "8rem"
-  theme-switcher:
+  side-menu:
     backgroundColor: "{colors.superficie}"
-    rounded: "{rounded.pill}"
-    padding: "0.3rem"
+    width: "15rem"
+    padding: "1.25rem 0.85rem"
+  menu-item:
+    textColor: "{colors.texto-2}"
+    rounded: "{rounded.sm}"
+    padding: "0.55rem 0.75rem"
 ---
 
 # Design System: PdfTradutor
@@ -112,9 +118,9 @@ components:
 
 **Creative North Star: "The Quiet Ledger"**
 
-A single working screen for a small group: send a PDF, watch it move, pause it, download it. The system is deliberately calm. Every surface is a flat sheet outlined by a 1px hairline, corners are softly rounded, and colour is reduced to one accent per theme plus three status inks. Nothing shouts; information density comes from a clean table, not from decoration.
+A small working app for a small group, published under the ForgeLabs brand: send a PDF, watch it move, pause it, download it, manage the AI models. Each task has its own view behind a side menu. The system is deliberately calm. Every surface is a flat sheet outlined by a 1px hairline, corners are softly rounded, and colour is reduced to one accent per theme plus three status inks. Nothing shouts; each order is a card led by its book cover, so the queue reads at a glance without decoration.
 
-The identity lives in structure, not in palette. Five themes (Claro, Escuro, and the matte Sálvia, Argila, Névoa) redefine only the twelve colour tokens; every size, radius, weight and spacing is shared. A theme is a change of paper, never a change of layout. The initial theme comes from the stored choice, otherwise from `prefers-color-scheme` (Escuro for dark, Claro for light), and the swap animates the page background over 200ms.
+Structure carries the calm; the ForgeLabs palette carries the brand. Two themes, Claro (branco pérola ground, laranja action, azul ink and titles, dourado brand details) and Escuro (deep navy ground with the same four hues lifted for dark), redefine only the colour tokens; every size, radius, weight and spacing is shared. The matte Sálvia, Argila and Névoa themes were retired on 2026-12-07; a stored value of one of them falls back to the system preference. The initial theme comes from the stored choice, otherwise from `prefers-color-scheme` (Escuro for dark, Claro for light), and the swap animates the page background over 200ms.
 
 This world replaced a loud timetable/goldenrod world the user rejected as exaggerated. Heavy condensed type, saturated fills and theatrical contrast are confirmed rejections.
 
@@ -122,53 +128,58 @@ This world replaced a loud timetable/goldenrod world the user rejected as exagge
 - Hairline 1px borders on every container, control and row divider.
 - Two-step radius: 14px on cards, 8px on controls, full pill on status and progress.
 - One typeface, Manrope variable, at 400-600 with tabular numerals everywhere.
-- Colour is tokens only; five themes swap twelve custom properties on `<html data-tema>`.
+- Colour is tokens only; two themes swap the custom properties on `<html data-tema>`.
+- A side menu splits the app into Pedidos and Modelos de IA; on phones it becomes a bottom tab bar. A new order starts from a floating "+" button on Pedidos that opens a modal.
 - Flat surfaces; depth comes from the fundo/superficie tonal step and the hairline.
 
 ## Colors
 
-A restrained, near-neutral palette with one muted accent and three status inks, re-tinted per theme.
+The ForgeLabs palette: pearl-white paper, navy ink, one orange action colour, blue for titles, links and the paused state, gold only for the brand.
 
-The frontmatter records the default Claro theme. The other themes assign the same twelve roles:
+| Role | Claro | Escuro |
+|---|---|---|
+| fundo | #f6f1e7 | #0f131b |
+| superficie | #fffcf6 | #161b25 |
+| campo | #fbf7ef | #131823 |
+| linha | #e8dfcf | #252c39 |
+| linha-forte | #d5c9b4 | #364052 |
+| texto | #1c2333 | #efe9df |
+| texto-2 | #5b6272 | #a3a9b5 |
+| acento (laranja) | #b44c15 | #f08c4e |
+| sobre-acento | #ffffff | #1b0e05 |
+| azul | #1f4e8c | #8db5ee |
+| ouro (dourado) | #8d6516 | #d8b366 |
+| ok | #2d7550 | #78c59a |
+| erro | #b0304a | #f0899c |
+| pausa | = azul | = azul |
 
-| Role | Claro | Escuro | Sálvia | Argila | Névoa |
-|---|---|---|---|---|---|
-| fundo | #f6f6f3 | #131517 | #e2e7df | #ebe2db | #e0e5eb |
-| superficie | #ffffff | #1a1d20 | #edf0ea | #f4eee9 | #ecf0f4 |
-| campo | #fafaf8 | #16181b | #e7ebe4 | #efe7e1 | #e6ebf0 |
-| linha | #e3e3de | #2a2e33 | #d0d8cc | #dfd2c8 | #cfd7e0 |
-| linha-forte | #cfcfc8 | #3a3f45 | #b9c3b4 | #cbbbaf | #b7c2ce |
-| texto | #1f2124 | #e6e8eb | #25302a | #34281f | #242c37 |
-| texto-2 | #61656b | #9aa1a9 | #55625a | #6a584c | #545f6d |
-| acento | #3e5c7e | #9db7d6 | #4d6b55 | #87604b | #4c6381 |
-| sobre-acento | #ffffff | #12161b | #f3f6f1 | #fbf6f2 | #f4f7fa |
-| ok | #2f7a52 | #7cc49b | #2d6c46 | #3b6948 | #2e6a51 |
-| erro | #b23b3b | #ee8c8c | #a33f3a | #a13c33 | #a33d43 |
-| pausa | #8a6516 | #dcb46a | #82601a | #80601c | #7b601f |
-
-Escuro declares `color-scheme: dark`; the rest declare light.
+Claro declares `color-scheme: light`, Escuro `dark`. Every text pairing clears 4.5:1 on the surface (orange on pearl 5.2:1, white on orange 5.3:1, gold on pearl 5.1:1).
 
 ### Primary
-- **Accent** (acento): the single voice of the theme. Fills the primary button (Enviar, and Baixar PDF on finished orders), the progress bar fill, the "Traduzindo" status pill, the 7% tint on in-progress rows, the focus outline, the text caret and the selection tint (25%). Claro is a muted steel blue, Sálvia a grey-green, Argila a clay brown, Névoa a dusty blue, Escuro a pale blue for dark ground.
+- **Accent** (acento, laranja): the action colour. Fills the floating "+" button, the primary button (Enviar, Cadastrar conexão, Baixar PDF on finished orders), the active menu item (text plus a 10% tint), the progress bar fill, the "Traduzindo" status pill, the 7% tint on in-progress rows, the focus outline, the caret and the selection tint (25%).
 - **On Accent** (sobre-acento): text on accent fills.
+
+### Brand
+- **Blue** (azul): view titles (h1), links, the connection URL, and the paused state (pausa points at it).
+- **Gold** (ouro): the ForgeLabs mark (outlined diamond around a dragon eye), the "por ForgeLabs" byline in the logo, the default-model pill and the moon icon when the dark theme is on. Nowhere else.
 
 ### Neutral
 - **Ground** (fundo): page background, one tonal step below the surfaces.
-- **Surface** (superficie): cards and the theme switcher tray.
+- **Surface** (superficie): cards and the side menu.
 - **Field** (campo): input and select fill, a half step off the surface.
-- **Hairline** (linha): card borders, table row dividers, toolbar and footer rules, progress track, skeleton bars.
-- **Strong Hairline** (linha-forte): control borders (buttons, inputs, selects, language chip).
-- **Ink** (texto) and **Quiet Ink** (texto-2): body text; quiet ink carries table headers, counts, timestamps, source language and hover borders.
+- **Hairline** (linha): card borders, the cover band's lower edge, the menu's edge, progress track, skeleton bars.
+- **Strong Hairline** (linha-forte): control borders and the scrollbar thumb.
+- **Ink** (texto, navy in Claro) and **Quiet Ink** (texto-2): body text; quiet ink carries inactive menu items, language lines, counts, timestamps and hover borders.
 
 ### Status
-- **Done** (ok), **Error** (erro), **Paused** (pausa): used only as status ink, for the pill, the dot and the progress fill of that state. Queued uses quiet ink; translating uses the accent.
+- **Done** (ok), **Error** (erro), **Paused** (pausa = azul): status ink for the pill, the dot and the progress fill of that state. Queued uses quiet ink; translating uses the accent.
 
 ### Named Rules
-**The Tokens-Only Theme Rule.** A theme redefines the twelve colour properties and nothing else. No theme may change a size, radius, weight or layout.
+**The Tokens-Only Theme Rule.** A theme redefines the colour properties and nothing else. No theme may change a size, radius, weight or layout.
 
-**The One Accent Rule.** Each theme has exactly one accent. Status inks are reserved for status and never decorate.
+**The One Action Colour Rule.** Orange is the only colour that means "act here". Blue and gold are brand voices with fixed jobs (blue: titles, links, paused; gold: the mark and the default model) and never fill a button.
 
-**The Soft Ink Rule.** Tints are mixed from the token, never new hexes: pills at 11% of their ink, in-progress rows at 7% of the accent, hover at 3-6% of text, pressed at 10%.
+**The Soft Ink Rule.** Tints are mixed from the token, never new hexes: pills at 11% of their ink, active menu item at 10% of the accent, in-progress rows at 7% of the accent, hover at 3-6% of text, pressed at 10%.
 
 ## Typography
 
@@ -178,37 +189,39 @@ Escuro declares `color-scheme: dark`; the rest declare light.
 **Character:** One humanist-geometric sans at moderate weights; quiet and legible, with tabular numerals so page counts and times line up.
 
 ### Hierarchy
-- **Title** (600, 1.125rem, -0.01em): the product name in the top bar.
-- **Title Small** (600, 1rem): card headings (Novo pedido, Pedidos).
+- **Title** (600, 1.375rem, -0.01em, azul): the view title (Pedidos, Modelos de IA).
+- **Title Small** (600, 1rem): card headings (Conexões). The logo wordmark is 600 at body size, with "por ForgeLabs" below it in 0.75rem gold.
 - **Body** (400, 0.9375rem, 1.5): default text, file names at 500.
 - **Body Small** (400, 0.875rem): summary line, page counts, timestamps, source language, footer, inline errors.
 - **Label** (500, 0.875rem, line-height 1): buttons.
-- **Label Small** (500, 0.8125rem): table headers and status pills.
+- **Label Small** (500, 0.8125rem): field labels and status pills.
 - **Code** (600, 0.75rem, 0.06em, uppercase content): language code chip.
 
 ### Named Rules
-**The No-Display Rule.** There is no display size. The largest text is 1.125rem; hierarchy comes from weight and quiet ink, not scale.
+**The No-Display Rule.** There is no display size. The largest text is the 1.375rem view title; hierarchy comes from weight and quiet ink, not scale.
 
 **The Tabular Rule.** `font-variant-numeric: tabular-nums` is set on body and inherited everywhere.
 
 ## Layout
 
-A single centred column, max 72rem, padded `1.75rem clamp(1rem, 4vw, 2.5rem) 3rem`. A top bar holds the title left and theme switcher right. Below, two stacked cards 1rem apart: the new-order form (file field grows from 16rem, language select, Enviar, wrapping) and the order list. The list card has zero padding; its toolbar, table and footer carry their own 1.5rem side inset, so hairlines run edge to edge. Table cells pad 0.85rem 1rem, headers 0.7rem 1rem.
+A two-column shell: a 15rem side menu (surface, hairline on its right edge, sticky, full height) and a content column, max 72rem, padded `2rem clamp(1rem, 4vw, 2.5rem) 3rem`. The menu holds the ForgeLabs logo at the top, the two views in the middle and the theme toggle at the foot. Views are switched by hash (`#/pedidos`, `#/modelos`; anything else falls back to Pedidos), so the browser back button works. Each view opens with a header row: blue title and a quiet summary line left, its actions right, if any. On Pedidos the summary is the server-side count for the current search and language ("**3** pedidos · 1 traduzindo · 1 na fila"; "encontrados" when filtered), and below the header sits the filter bar: a search field (2.5rem, field fill, magnifier icon inset left, debounced 300ms) beside a 13rem "Todos os idiomas / Para …" select, then a row of status chips. There is no count at the end of the list. Below sits the order grid (Pedidos) or one card with the AI connections (Modelos de IA). On Pedidos, a floating accent button opens the Novo pedido modal: a 3.5rem-tall pill with a plus icon and "Novo pedido" in the bottom-right corner (`clamp(1rem, 3vw, 2rem)` from the edges), a 3.75rem icon-only circle above the tab bar on phones. The content keeps 7rem of bottom padding (10rem on phones) so the button never covers the last row. The order grid is `repeat(auto-fill, minmax(17rem, 1fr))` with a 1rem gap, followed, when there is a next cursor page, by a centred "Carregar mais antigos" button.
 
-Rhythm comes from xs 0.4rem (gaps between small controls), sm 0.6rem (form gaps, phone row gaps), md 1rem, lg 1.5rem (card and table inset) and xl 2.5rem (empty state).
+Rhythm comes from xs 0.4rem (gaps between small controls), sm 0.6rem (form gaps, phone row gaps), md 1rem, lg 1.5rem (card inset) and xl 2.5rem (empty state).
 
-**Phone (max-width 52rem):** page padding tightens to 1rem 0.75rem, cards to 1rem. The table becomes stacked rows: each order is a three-column grid (code + file name; progress full width; status + time; actions wrapping) separated by a hairline. Header row is visually hidden, source language is dropped, selects go full width.
+**List breakpoints:** none needed: the card grid reflows from one column on phones to as many 17rem columns as fit.
+
+**Phone (max-width 52rem):** the side menu becomes a fixed bottom tab bar (icon over a 0.75rem label, theme toggle icon-only at the end, safe-area padding) and the logo moves to the top of the content. Content padding tightens to 0.75rem with room for the bar below; cards to 1rem; header actions stretch to full width.
 
 ## Elevation & Depth
 
-Flat. There are no drop shadows. Depth is the tonal step from ground to surface plus the 1px hairline. The only box-shadows are rings, not elevation: the selected theme swatch (`0 0 0 2px surface, 0 0 0 3px quiet ink`) and the hollow queued dot (`inset 0 0 0 1.5px currentColor`).
+Flat. The one drop shadow belongs to the floating "+" button, which sits over the list and must read as above it: a 5px ring of the accent at 24%, `0 10px 24px -8px` accent at 70% and `0 2px 6px -2px` black at 30%; on hover it rises 2px and the ring grows to 7px at 28%. The modal is lifted by its backdrop (near-black at 62% with a 2px blur), not by a shadow. Nothing else has a drop shadow. Depth is the tonal step from ground to surface plus the 1px hairline. The only box-shadows are rings, not elevation: only the hollow queued dot (`inset 0 0 0 1.5px currentColor`).
 
 ### Named Rules
 **The Hairline Not Shadow Rule.** Separate with a 1px line or a tonal step. Never lift a surface with a shadow.
 
 ## Shapes
 
-Softly rounded, never sharp, never bubbly. Cards 14px; buttons, inputs and selects 8px; the language chip 6px; status pills, progress bars, skeleton bars and the theme tray fully round (999px); theme swatches and status dots are circles. Every border is 1px. The select arrow is drawn with two gradient triangles, not a glyph.
+Softly rounded, never sharp, never bubbly. Cards 14px; buttons, inputs and selects 8px; the language chip 6px; status pills, progress bars, skeleton bars fully round (999px); status dots are circles. Every border is 1px. The select arrow is drawn with two gradient triangles, not a glyph.
 
 ## Components
 
@@ -225,6 +238,12 @@ Outlined and light-footed.
 - **Language code:** 1px strong-hairline outline, 6px radius, uppercase code type, min 2.25rem wide.
 - **Status pill:** dot plus word in the state's ink on an 11% tint of that ink. Queued shows a hollow dot; translating pulses its dot (1.6s, disabled under reduced motion).
 
+### Modal (Novo pedido)
+- Native `<dialog>` opened with `showModal()`: focus is trapped, Esc closes, the page behind is inert. A click on the backdrop closes it; the dialog has no padding so only the backdrop hits the element itself.
+- Surface, 1px hairline, 14px radius, `min(34rem, 100% - 2rem)` wide, body padded 1.25rem 1.5rem 1.5rem (1rem on phones).
+- Header: "Novo pedido" (title small) with a quiet summary line, and an icon-only close button. Form: every field has a visible quiet label above it (label small): "Arquivo PDF (até 200 MB)" over the file field (file icon in the accent, placeholder in quiet ink until a file is chosen), then "Traduzir para" over the language select (options read "Inglês (EN)") beside Enviar, and a quiet hint below: "O idioma do original é detectado sozinho." Opening focuses the file field; a successful send adds the order to the list and closes the modal.
+- Enters with a 200ms fade and a 0.75rem rise (`@starting-style`); no motion under reduced motion.
+
 ### Cards / Containers
 - **Corner Style:** 14px.
 - **Background:** surface.
@@ -238,22 +257,50 @@ Outlined and light-footed.
 - **Error:** message below in error ink, body small.
 
 ### Navigation
-- **Theme switcher:** a pill tray (surface, hairline, 0.3rem padding) of five 1.5rem circular swatches, each split diagonally into its theme's surface and accent. Radiogroup semantics. Hover scales to 1.08; the selected swatch gets a two-ring halo.
+- **Side menu:** links with a 20px line icon (1.6 stroke, authored inline SVG) and a label, 0.55rem 0.75rem padding, 8px radius, quiet ink. Hover: ink text on a 5% ink wash. Current view (`aria-current="page"`): accent text at 600 on a 10% accent tint; no side bar.
+- **Theme toggle:** a menu-style button at the foot, "Tema escuro" with `aria-pressed`; a moon icon that turns gold when Escuro is on.
+- **Logo:** the ForgeLabs mark, 30px: a gold outlined diamond around a dragon eye (almond iris in a fixed radial gradient #ffd76a → #f08a24 → #8a2d0c, dark rim #5a1e08, vertical slit pupil #1b0b04 with a small highlight). The pupil follows the pointer (up to 4.5 units sideways and 2 vertically, eased 120ms, clipped to the eye) and stays centred under `prefers-reduced-motion`. Beside it, "PdfTradutor" over "por ForgeLabs". The favicon (`apps/web/public/favicon.svg`) is the same eye on a navy diamond with a light-gold rim, so it reads on light and dark tabs.
 
-### Order Table (signature)
-Hairline-ruled table with no zebra striping: language chip, file name (500), a 4px pill progress bar (8rem, accent fill animating width over 600ms `cubic-bezier(0.16, 1, 0.3, 1)`, recoloured ok/pausa/erro by state) with a quiet `n/total` count, status pill, timestamp, right-aligned actions. Rows wash 3% ink on hover; the translating row carries a 7% accent tint. Loading uses hairline-coloured shimmer bars (1.4s, off under reduced motion).
+### Modelos de IA
+Same template as Pedidos: header (blue title; summary "**1** conexão · 1 modelo · traduzindo com **hy-mt3-7b** (LM Studio)", or the missing-default warning in error ink once loading has finished), the filter bar (search across connection name, provider, URL and model names, filtered in the browser; provider chips with counts), a card grid, and a floating "+ Nova conexão" button.
+- **Connection row:** one full-width row per connection (surface, hairline, 14px radius). Header grid: seal | name over a meta line (provider when it differs · URL in blue · key status) | Editar conexão + icon-only Excluir. Below it the model rows (field-filled, 3.25rem min height: name and model id on the left; Padrão pill or Tornar padrão, Testar, icon-only Excluir on the right) and the add-model form on a matching grid (Modelo | Apelido | Adicionar, bottom-aligned). Every button in the card is 2rem high. Below 40rem the actions drop under the title and the form button spans the row.
+- **Modal:** the same dialog as Novo pedido, titled "Nova conexão" or "Editar "<nome>"", with Padrão da API, Nome, URL and Chave fields, Cancelar and the primary "Cadastrar conexão" / "Salvar". Opening focuses the first editable field; the form remounts on every opening so fields start clean.
+
+### Mobile and installed app (below 52rem)
+- **Top bar:** sticky, translucent ground with a 12px blur and a hairline; logo left, round 44px theme button right; respects the top safe area.
+- **Tab bar:** fixed bottom, translucent surface with blur; each tab is an icon inside a pill (accent tint on the current tab) over a 0.75rem label; respects the bottom safe area. The theme toggle lives in the top bar, not in the tabs.
+- **Body:** 1rem side margins, 1.5rem title; status and provider chips sit on one line that scrolls sideways edge to edge; fields use 16px text so iOS does not zoom on focus.
+- **Touch:** on coarse pointers every button, field and icon button is at least 44px; chips 40px.
+- **Modal = bottom sheet:** full width, pinned to the bottom, 1.25rem top corners, a grab handle, slides up from below, scrolls inside up to 92% of the screen, primary buttons 48px.
+- **Installable:** `manifest.webmanifest` (standalone, portrait, starts at Pedidos, dragon-eye SVG icon); the `theme-color` meta follows the chosen theme.
+
+### Loading
+- **Boot splash** (in `index.html`, replaced when React mounts): the dragon-eye favicon at 3.5rem pulsing gently, over "Carregando PdfTradutor…" on the theme's ground; no pulse under reduced motion.
+- Every screen shows skeleton cards until its first load finishes, never an empty or error message before that. Reads (GET) retry quietly after 0.5, 1 and 2 s when the API is unreachable or answers 502/503/504, so a restarting API shows loading instead of an error.
+
+### Filter chips
+- Pill buttons (2rem tall, 0.75rem padding, strong hairline, label small) with `aria-pressed`: Todos, then one per status with its status-ink dot (static, no pulse) and a count badge (0.75rem, 12% tint of the text colour). The pressed chip takes the accent: accent text at 600, accent border, 10% accent fill. A status with zero orders is disabled at 45% opacity unless it is the one selected. Single choice; Todos clears it.
+- Empty result with filters active: a card "Nenhum pedido encontrado." with a "Limpar filtros" link button.
+
+### Order Card (signature)
+One card per order, in the order grid. Surface, 1px hairline, 14px radius, clipped.
+- **Cover band:** 16:10 strip on top showing the first page of the original (`GET /traducoes/{id}/capa`, a cached 480px JPEG). The page sits centred, anchored to the top and inset 0.9rem, with a soft drop shadow (the one other shadow in the system, because it is a physical page); behind it the same image blurred 18px at 55% fills the band. The target-language chip sits top-left on a surface fill. If the cover fails, a large quiet document icon replaces it.
+- **Body** (1rem 1.1rem 1.1rem, 0.7rem gaps): file name without `.pdf` (600, 0.9375rem, two lines max), a quiet language line ("De inglês para português", or "Para português · original ainda não detectado"), the 4px progress bar full width with "n/total pág.", then status pill left and timestamp right, then the error reason if any, then actions pinned to the bottom.
+- **Actions:** 1rem line icons with labels (Pausar, Retomar, Baixar PDF / Baixar prévia); Excluir is a 2.25rem icon-only square pushed to the right, hovering in the error ink. Baixar PDF on finished orders is the filled accent button.
+- **Translating:** the border mixes 45% accent into the hairline and the body carries a 5% accent tint; the status dot pulses.
+- **Loading:** skeleton cards with a shimmering cover band and two bars (1.4s, off under reduced motion).
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** outline every container and control with a 1px hairline (linha for surfaces and dividers, linha-forte for controls).
 - **Do** keep the radius pair: 14px cards, 8px controls, pill for status and progress.
-- **Do** express a new theme as the same twelve tokens on `[data-tema]`, and add its swatch pair to the switcher.
+- **Do** express any new theme as the same tokens on `[data-tema]`; the toggle only knows Claro and Escuro, so a third theme needs a new switcher.
 - **Do** derive tints with `color-mix` from the existing tokens.
 - **Do** keep motion short and eased out (150ms controls, 200ms surfaces and theme swap) and disable looping animation under `prefers-reduced-motion`.
 
 ### Don't:
 - **Don't** add drop shadows or elevated surfaces.
-- **Don't** introduce a second accent or use status inks decoratively.
+- **Don't** fill a button with blue or gold, spread gold beyond the mark and the default model, or use status inks decoratively.
 - **Don't** use heavy or condensed display type, saturated colour fields or high-drama contrast; the user rejected that world as exaggerated.
 - **Don't** let a theme change anything other than colour.

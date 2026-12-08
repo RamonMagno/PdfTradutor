@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Olho de dragão ForgeLabs: o mesmo do logo (src/App.jsx), com a pupila parada. -->
+  <defs>
+    <radialGradient id="i" cx="50%" cy="50%" r="55%">
+      <stop offset="0" stop-color="#ffd76a"/>
+      <stop offset="0.45" stop-color="#f08a24"/>
+      <stop offset="1" stop-color="#8a2d0c"/>
+    </radialGradient>
+    <clipPath id="c"><path d="M5 16Q16 6 27 16 16 26 5 16Z"/></clipPath>
+  </defs>
+  <path d="M16 1.5 30.5 16 16 30.5 1.5 16Z" fill="#1b2130" stroke="#d8b366" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M5 16Q16 6 27 16 16 26 5 16Z" fill="url(#i)" stroke="#5a1e08" stroke-width="0.8"/>
+  <g clip-path="url(#c)">
+    <ellipse cx="16" cy="16" rx="1.7" ry="6.5" fill="#1b0b04"/>
+    <circle cx="17.8" cy="13.4" r="1" fill="#fff" opacity="0.8"/>
+  </g>
+</svg>

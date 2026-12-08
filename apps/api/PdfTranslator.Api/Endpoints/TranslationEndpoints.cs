@@ -20,7 +20,11 @@ public static class TranslationEndpoints
             return Results.Created($"/traducoes/{t.Id}", t);
         }).DisableAntiforgery();
 
-        api.MapGet("/", (string? cursor, [FromQuery(Name = "limite")] int? limit, TranslationService s, CancellationToken ct) => s.ListAsync(cursor, limit, ct));
+        api.MapGet("/", (string? cursor, [FromQuery(Name = "limite")] int? limit, [FromQuery(Name = "busca")] string? search,
+            [FromQuery(Name = "situacao")] string? status, [FromQuery(Name = "idioma")] string? language, TranslationService s, CancellationToken ct) =>
+            s.ListAsync(cursor, limit, TranslationFilter.Parse(search, status, language), ct));
+        api.MapGet("/resumo", ([FromQuery(Name = "busca")] string? search, [FromQuery(Name = "idioma")] string? language, TranslationService s, CancellationToken ct) =>
+            s.SummaryAsync(TranslationFilter.Parse(search, null, language), ct));
         api.MapGet("/{id:guid}", (Guid id, TranslationService s, CancellationToken ct) => s.GetAsync(id, ct));
         api.MapPost("/{id:guid}/pausar", (Guid id, TranslationService s, CancellationToken ct) => s.PauseAsync(id, ct));
         api.MapDelete("/{id:guid}", async (Guid id, TranslationService s, CancellationToken ct) =>
@@ -34,6 +38,13 @@ public static class TranslationEndpoints
         {
             var pdf = await s.DownloadPdfAsync(id, ct);
             return Results.File(pdf.Content, "application/pdf", pdf.FileName);
+        });
+
+        // A capa nunca muda (vem do original), então o navegador pode guardá-la.
+        api.MapGet("/{id:guid}/capa", async (Guid id, TranslationService s, HttpContext http, CancellationToken ct) =>
+        {
+            http.Response.Headers.CacheControl = "public, max-age=604800, immutable";
+            return Results.File(await s.CoverAsync(id, ct), "image/jpeg");
         });
     }
 }

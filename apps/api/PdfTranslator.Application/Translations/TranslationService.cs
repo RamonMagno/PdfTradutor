@@ -24,16 +24,24 @@ public class TranslationService(ITranslationRepository repo, ITranslationFiles f
         return TranslationDto.From(t);
     }
 
-    /// <summary>Paginação por cursor: mais recentes primeiro; Next é null na última página.</summary>
-    public async Task<TranslationPage> ListAsync(string? cursor, int? limit, CancellationToken ct = default)
+    /// <summary>Paginação por cursor: mais recentes primeiro; Next é null na última página. O cursor vale para o mesmo filtro.</summary>
+    public async Task<TranslationPage> ListAsync(string? cursor, int? limit, TranslationFilter? filter = null, CancellationToken ct = default)
     {
         var n = Math.Clamp(limit ?? 20, 1, 100);
         TranslationCursor? after = null;
         if (cursor != null) after = TranslationCursor.Parse(cursor) ?? throw new InvalidInputException("cursor inválido.");
 
-        var items = await repo.ListAsync(after, n + 1, ct); // 1 a mais só para saber se existe próxima página
+        var items = await repo.ListAsync(filter ?? TranslationFilter.None, after, n + 1, ct); // 1 a mais só para saber se existe próxima página
         var next = items.Count > n ? TranslationCursor.From(items[n - 1]).ToString() : null;
         return new(items.Take(n).Select(TranslationDto.From), next);
+    }
+
+    /// <summary>Contagem por status. O filtro de status é ignorado: o cabeçalho mostra quantas há em cada um.</summary>
+    public async Task<TranslationSummary> SummaryAsync(TranslationFilter filter, CancellationToken ct = default)
+    {
+        var counts = await repo.CountByStatusAsync(filter with { Statuses = [] }, ct);
+        var byStatus = Enum.GetValues<TranslationStatus>().ToDictionary(StatusNames.Of, s => counts.GetValueOrDefault(s));
+        return new(byStatus.Values.Sum(), byStatus);
     }
 
     public async Task<TranslationDto> GetAsync(Guid id, CancellationToken ct = default) => TranslationDto.From(await Load(id, ct));
@@ -72,6 +80,13 @@ public class TranslationService(ITranslationRepository repo, ITranslationFiles f
                 if (done.TryGetValue((p, i), out var s) && s.Matches(texts[i].Text)) texts[i].Text = s.Text;
         }
         return new(new MemoryStream(writer.Write(pages)), $"{name}.parcial-{t.TranslatedPages}de{t.TotalPages}.pdf");
+    }
+
+    /// <summary>Capa (primeira página do original) para o cartão da lista.</summary>
+    public async Task<Stream> CoverAsync(Guid id, CancellationToken ct = default)
+    {
+        await Load(id, ct); // 404 se a tradução não existe
+        return files.OpenCover(id);
     }
 
     async Task<Translation> Load(Guid id, CancellationToken ct) =>
