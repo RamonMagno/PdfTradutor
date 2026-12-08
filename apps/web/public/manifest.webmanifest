@@ -1,0 +1,20 @@
+{
+  "name": "PdfTradutor",
+  "short_name": "PdfTradutor",
+  "description": "Traduz livros em PDF mantendo o layout. Por ForgeLabs.",
+  "lang": "pt-BR",
+  "start_url": "/#/pedidos",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f131b",
+  "theme_color": "#0f131b",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

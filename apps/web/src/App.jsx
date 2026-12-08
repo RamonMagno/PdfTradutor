@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import * as api from './api.js'
 import ModelosIa from './Ia.jsx'
+import { Acao, ICONES, Icone } from './ui.jsx'
 
 const IDIOMAS = [
   { v: 1, code: 'PT', nome: 'Português' },
@@ -25,126 +26,290 @@ export default function App() {
   const [proximo, setProximo] = useState(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState(null)
+  const [texto, setTexto] = useState('') // o que está no campo de busca
+  const [busca, setBusca] = useState('') // o mesmo, depois de uma pausa na digitação
+  const [situacao, setSituacao] = useState('')
+  const [idioma, setIdioma] = useState('')
+  const [contagem, setContagem] = useState(null)
+  const pedido = useRef(0) // descarta respostas de filtros antigos que chegam atrasadas
+
+  useEffect(() => {
+    const t = setTimeout(() => setBusca(texto.trim()), 300)
+    return () => clearTimeout(t)
+  }, [texto])
 
   const carregar = useCallback(async cursor => {
+    const n = ++pedido.current
     setCarregando(true)
     setErro(null)
     try {
-      const r = await api.listar(cursor)
+      const r = await api.listar(cursor, { busca, situacao, idioma })
+      if (n !== pedido.current) return
       setItens(prev => (cursor ? [...prev, ...r.itens] : r.itens))
       setProximo(r.proximo)
     } catch (e) {
-      setErro(e.message)
+      if (n === pedido.current) setErro(e.message)
     } finally {
-      setCarregando(false)
+      if (n === pedido.current) setCarregando(false)
     }
-  }, [])
+  }, [busca, situacao, idioma])
+
+  // A contagem ignora a situação escolhida: cada filtro mostra quantos pedidos tem.
+  const contar = useCallback(() => api.resumo({ busca, idioma }).then(setContagem).catch(() => {}), [busca, idioma])
 
   useEffect(() => { carregar(null) }, [carregar])
+  useEffect(() => { contar() }, [contar])
 
   const substituir = t => setItens(prev => prev.map(x => (x.id === t.id ? t : x)))
+  const filtrando = Boolean(busca || situacao || idioma)
+  const limpar = () => { setTexto(''); setBusca(''); setSituacao(''); setIdioma('') }
 
-  // Só os pedidos em andamento mudam sozinhos; consulta cada um pelo detalhe em vez de recarregar as páginas.
-  const ativos = itens.filter(t => ATIVOS.includes(t.status)).map(t => t.id).join()
+  const tela = useTela()
+
+  // Só os pedidos em andamento mudam sozinhos, e só a tela de Pedidos precisa deles: consulta cada um pelo detalhe.
+  // Com filtro de situação, um pedido que mudou de situação pode ter saído (ou outro entrado): recarrega a lista.
+  const ativos = itens.filter(t => ATIVOS.includes(t.status)).map(t => `${t.id}:${t.status}`).join()
   useEffect(() => {
-    if (!ativos) return
+    if (!ativos || tela !== 'pedidos') return
     const timer = setInterval(() => {
-      for (const id of ativos.split(',')) api.obter(id).then(substituir).catch(() => {})
+      for (const par of ativos.split(',')) {
+        const [id, antes] = par.split(':')
+        api.obter(id).then(t => (situacao && t.status !== antes ? carregar(null) : substituir(t))).catch(() => {})
+      }
+      contar()
     }, POLL_MS)
     return () => clearInterval(timer)
-  }, [ativos])
+  }, [ativos, contar, carregar, situacao, tela])
 
-  const emAndamento = itens.filter(t => t.status === 'Traduzindo').length
-  const naFila = itens.filter(t => t.status === 'NaFila').length
+  // Fora da tela o polling para; ao voltar, a lista e a contagem podem estar velhas.
+  const saiu = useRef(false)
+  useEffect(() => {
+    if (tela !== 'pedidos') saiu.current = true
+    else if (saiu.current) { saiu.current = false; carregar(null); contar() }
+  }, [tela])
+
+  const por = contagem?.porSituacao ?? {}
+  const modal = useRef(null)
+  const abrirNovo = () => { modal.current.showModal(); modal.current.querySelector('input[type="file"]').focus() }
 
   return (
-    <div className="pagina">
-      <header className="topo">
-        <h1>PdfTradutor</h1>
-        <Temas />
-      </header>
+    <div className="app">
+      <Lateral tela={tela} />
+      <div className="conteudo">
+        <header className="topo-movel"><Logo /><Tema /></header>
 
-      <section className="cartao novo" aria-labelledby="novo-titulo">
-        <h2 id="novo-titulo">Novo pedido</h2>
-        <Envio onEnviado={t => setItens(prev => [t, ...prev])} />
-      </section>
+        {tela === 'pedidos' && (
+          <main aria-labelledby="titulo">
+            <header className="cabecalho">
+              <div>
+                <h1 id="titulo">Pedidos</h1>
+                <p className="resumo" aria-live="polite">
+                  {!contagem ? 'Carregando…' : <>
+                    <strong>{contagem.total}</strong> {contagem.total === 1 ? 'pedido' : 'pedidos'}{(busca || idioma) && ' encontrados'}
+                    {' · '}{por.Traduzindo} traduzindo · {por.NaFila} na fila
+                  </>}
+                </p>
+              </div>
+            </header>
 
-      <ModelosIa />
+            <div className="filtros" role="search" aria-label="Filtrar pedidos">
+              <label className="busca">
+                <Icone><path d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.3-2.2L21 21" /></Icone>
+                <span className="sr">Buscar pedidos</span>
+                <input type="search" value={texto} onChange={e => setTexto(e.target.value)} placeholder="Buscar por nome ou idioma" />
+              </label>
+              <label className="filtro-idioma">
+                <span className="sr">Idioma de destino</span>
+                <select value={idioma} onChange={e => setIdioma(e.target.value)}>
+                  <option value="">Todos os idiomas</option>
+                  {IDIOMAS.map(i => <option key={i.v} value={i.code.toLowerCase()}>Para {i.nome.toLowerCase()}</option>)}
+                </select>
+              </label>
+              <div className="chips" role="group" aria-label="Situação">
+                {[['', 'Todos', contagem?.total], ...Object.entries(STATUS).map(([k, nome]) => [k, nome, por[k]])].map(([k, nome, n]) => (
+                  <button key={k || 'todos'} type="button" className="chip" data-status={k || undefined} aria-pressed={situacao === k}
+                    onClick={() => setSituacao(k)} disabled={k !== '' && situacao !== k && !n}>
+                    {k && <i className="marca" aria-hidden="true" />}{nome}{n != null && <span className="chip-n">{n}</span>}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-      <main className="cartao quadro" aria-labelledby="quadro-titulo">
-        <div className="barra">
-          <h2 id="quadro-titulo">Pedidos</h2>
-          <p className="resumo" aria-live="polite">{emAndamento} traduzindo · {naFila} na fila</p>
-          <button className="btn" onClick={() => carregar(null)} disabled={carregando}>Atualizar</button>
-        </div>
+            <section aria-label="Lista de pedidos">
+              {erro && <p className="aviso" role="alert">Não foi possível carregar os pedidos: {erro}</p>}
 
-        {erro && <p className="aviso" role="alert">Não foi possível carregar os pedidos: {erro}</p>}
+              {itens.length === 0 && !carregando && !erro && filtrando ? (
+                <div className="cartao vazio">
+                  <p><strong>Nenhum pedido encontrado.</strong></p>
+                  <p>Nada combina com a busca e os filtros escolhidos. <button type="button" className="link" onClick={limpar}>Limpar filtros</button></p>
+                </div>
+              ) : itens.length === 0 && !carregando && !erro ? (
+                <div className="cartao vazio">
+                  <p><strong>Nenhum pedido ainda.</strong></p>
+                  <p>Toque em <button type="button" className="link" onClick={abrirNovo}>Novo pedido</button>, escolha um PDF e o idioma de destino. A tradução entra na fila e aparece aqui com o progresso por página.</p>
+                </div>
+              ) : (
+                <ul className="livros">
+                  {itens.map(t => <Livro key={t.id} t={t} onAtualizado={t => { substituir(t); contar() }} onExcluido={id => { setItens(prev => prev.filter(x => x.id !== id)); contar() }} />)}
+                  {carregando && [0, 1, 2].map(i => (
+                    <li key={`sk${i}`} className="livro esqueleto" aria-hidden="true">
+                      <div className="capa" />
+                      <div className="livro-corpo"><span /><span /></div>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
-        {itens.length === 0 && !carregando && !erro ? (
-          <div className="vazio">
-            <p><strong>Nenhum pedido ainda.</strong></p>
-            <p>Escolha um PDF e o idioma de destino em Novo pedido. A tradução entra na fila e aparece aqui com o progresso por página.</p>
-          </div>
-        ) : (
-          <table className="partidas">
-            <thead>
-              <tr>
-                <th scope="col">Destino</th>
-                <th scope="col">Arquivo</th>
-                <th scope="col">Páginas</th>
-                <th scope="col">Situação</th>
-                <th scope="col">Enviado</th>
-                <th scope="col"><span className="sr">Ações</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {itens.map(t => <Linha key={t.id} t={t} onAtualizado={substituir} onExcluido={id => setItens(prev => prev.filter(x => x.id !== id))} />)}
-              {carregando && [0, 1, 2].map(i => (
-                <tr key={`sk${i}`} className="esqueleto" aria-hidden="true">
-                  <td colSpan={6}><span /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              {proximo && (
+                <footer className="rodape">
+                  <button className="btn" onClick={() => carregar(proximo)} disabled={carregando}>
+                    {carregando ? 'Carregando…' : 'Carregar mais antigos'}
+                  </button>
+                </footer>
+              )}
+            </section>
+
+            <button type="button" className="fab" onClick={abrirNovo} aria-haspopup="dialog">
+              <Icone><path d="M12 5v14M5 12h14" /></Icone>
+              <span className="fab-rotulo">Novo pedido</span>
+            </button>
+            <NovoPedido ref={modal} onEnviado={t => { setItens(prev => [t, ...prev]); contar() }} />
+          </main>
         )}
 
-        <footer className="rodape">
-          <span>{itens.length} {itens.length === 1 ? 'pedido' : 'pedidos'}{proximo ? ' carregados' : ''}</span>
-          {proximo && (
-            <button className="btn" onClick={() => carregar(proximo)} disabled={carregando}>
-              {carregando ? 'Carregando…' : 'Mais antigos'}
-            </button>
-          )}
-        </footer>
-      </main>
+        {tela === 'modelos' && <ModelosIa />}
+      </div>
     </div>
   )
 }
 
-const TEMAS = [
-  { id: 'claro', nome: 'Claro' },
-  { id: 'escuro', nome: 'Escuro' },
-  { id: 'salvia', nome: 'Sálvia' },
-  { id: 'argila', nome: 'Argila' },
-  { id: 'nevoa', nome: 'Névoa' },
+const TELAS = [
+  { id: 'pedidos', nome: 'Pedidos', icone: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /> },
+  { id: 'modelos', nome: 'Modelos de IA', icone: <path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm3 4h4v4h-4z" /> },
 ]
+const telaDoHash = () => TELAS.find(t => location.hash === `#/${t.id}`)?.id ?? 'pedidos'
+
+// Navegação por hash: sem roteador, e o voltar do navegador funciona.
+function useTela() {
+  const [tela, setTela] = useState(telaDoHash)
+  useEffect(() => {
+    const mudou = () => { setTela(telaDoHash()); scrollTo(0, 0) }
+    addEventListener('hashchange', mudou)
+    return () => removeEventListener('hashchange', mudou)
+  }, [])
+  return tela
+}
+
+
+// Marca ForgeLabs: olho de dragão num losango dourado; a pupila segue o ponteiro.
+// O mesmo desenho, parado, está em public/favicon.svg.
+const OLHO = 'M5.5 16Q16 6.5 26.5 16 16 25.5 5.5 16Z'
+function Logo() {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  const pupila = useRef(null)
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let quadro = 0
+    function mover(e) {
+      cancelAnimationFrame(quadro)
+      quadro = requestAnimationFrame(() => {
+        const svg = pupila.current?.ownerSVGElement
+        const r = svg?.getBoundingClientRect()
+        if (!r?.width) return // logo escondido (a versão do celular no desktop e vice-versa)
+        const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2)
+        const d = Math.hypot(dx, dy) || 1
+        const k = Math.min(d / 200, 1) // perto do olho a pupila anda menos
+        pupila.current.setAttribute('transform', `translate(${(dx / d * 4.5 * k).toFixed(2)} ${(dy / d * 2 * k).toFixed(2)})`)
+      })
+    }
+    addEventListener('pointermove', mover)
+    return () => { removeEventListener('pointermove', mover); cancelAnimationFrame(quadro) }
+  }, [])
+  return (
+    <span className="logo">
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        <defs>
+          <radialGradient id={`${id}i`} cx="50%" cy="50%" r="55%">
+            <stop offset="0" stopColor="#ffd76a" />
+            <stop offset="0.45" stopColor="#f08a24" />
+            <stop offset="1" stopColor="#8a2d0c" />
+          </radialGradient>
+          <clipPath id={`${id}c`}><path d={OLHO} /></clipPath>
+        </defs>
+        <path d="M16 2.5 29.5 16 16 29.5 2.5 16Z" fill="none" stroke="var(--ouro)" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d={OLHO} fill={`url(#${id}i)`} />
+        <g clipPath={`url(#${id}c)`}>
+          <g ref={pupila} className="pupila">
+            <ellipse cx="16" cy="16" rx="1.5" ry="6" fill="#1b0b04" />
+            <circle cx="17.6" cy="13.6" r="0.9" fill="#fff" opacity="0.75" />
+          </g>
+        </g>
+        <path d={OLHO} fill="none" stroke="#5a1e08" strokeWidth="0.8" />
+      </svg>
+      <span>PdfTradutor<small>por ForgeLabs</small></span>
+    </span>
+  )
+}
+
+function Lateral({ tela }) {
+  return (
+    <nav className="lateral" aria-label="Principal">
+      <Logo />
+      <ul className="menu">
+        {TELAS.map(t => (
+          <li key={t.id}>
+            <a href={`#/${t.id}`} aria-current={tela === t.id ? 'page' : undefined}>
+              <Icone>{t.icone}</Icone><span>{t.nome}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <Tema />
+    </nav>
+  )
+}
 
 // O tema inicial é aplicado no index.html antes do React, para não piscar.
-function Temas() {
+function Tema() {
   const [tema, setTema] = useState(document.documentElement.dataset.tema)
-  function escolher(id) {
-    document.documentElement.dataset.tema = id
-    localStorage.setItem('tema', id)
-    setTema(id)
+  // Há dois botões de tema (menu lateral e barra do celular): um avisa o outro.
+  useEffect(() => { const ouvir = e => setTema(e.detail); addEventListener('tema', ouvir); return () => removeEventListener('tema', ouvir) }, [])
+  const escuro = tema === 'escuro'
+  function alternar() {
+    const novo = escuro ? 'claro' : 'escuro'
+    document.documentElement.dataset.tema = novo
+    localStorage.setItem('tema', novo)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', novo === 'escuro' ? '#0f131b' : '#f6f1e7')
+    dispatchEvent(new CustomEvent('tema', { detail: novo }))
   }
   return (
-    <div className="temas" role="radiogroup" aria-label="Tema">
-      {TEMAS.map(t => (
-        <button key={t.id} type="button" role="radio" aria-checked={tema === t.id} data-amostra={t.id} title={t.nome} onClick={() => escolher(t.id)}>
-          <span className="sr">{t.nome}</span>
+    <button type="button" className="tema" aria-pressed={escuro} onClick={alternar}>
+      <Icone><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" /></Icone>
+      <span>Tema escuro</span>
+    </button>
+  )
+}
+
+// <dialog> nativo: showModal prende o foco, Esc fecha e o fundo fica inerte.
+// O clique fora fecha: o <dialog> não tem padding, então só o fundo acerta o próprio elemento.
+function NovoPedido({ ref, onEnviado }) {
+  const fechar = () => ref.current.close()
+  return (
+    <dialog ref={ref} className="modal" aria-labelledby="novo-titulo" onClick={e => e.target === ref.current && fechar()}>
+      <div className="modal-corpo">
+      <header className="modal-topo">
+        <div>
+          <h2 id="novo-titulo">Novo pedido</h2>
+          <p className="resumo">O PDF entra na fila e é traduzido uma página por vez.</p>
+        </div>
+        <button type="button" className="btn icone-btn" onClick={fechar}>
+          <Icone><path d="M6 6l12 12M18 6 6 18" /></Icone>
+          <span className="sr">Fechar</span>
         </button>
-      ))}
-    </div>
+      </header>
+      <Envio onEnviado={t => { onEnviado(t); fechar() }} />
+      </div>
+    </dialog>
   )
 }
 
@@ -173,24 +338,32 @@ function Envio({ onEnviado }) {
 
   return (
     <form className="envio" onSubmit={enviar}>
-      <label className="arquivo">
-        <span className="sr">Arquivo PDF</span>
-        <input ref={input} type="file" accept="application/pdf,.pdf" onChange={e => setArquivo(e.target.files[0] ?? null)} />
-        <span className="nome" aria-hidden="true">{arquivo ? arquivo.name : 'Escolher PDF…'}</span>
-      </label>
-      <label>
-        <span className="sr">Idioma de destino</span>
+      <div className="grupo grupo-arquivo">
+        <span className="rotulo" id="rotulo-arquivo">Arquivo PDF <em>(até 200 MB)</em></span>
+        <label className="arquivo">
+          <input ref={input} type="file" accept="application/pdf,.pdf" aria-labelledby="rotulo-arquivo" onChange={e => setArquivo(e.target.files[0] ?? null)} />
+          <span className={`nome${arquivo ? ' escolhido' : ''}`} aria-hidden="true">
+            <Icone><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5" /></Icone>
+            <span>{arquivo ? arquivo.name : 'Escolher PDF…'}</span>
+          </span>
+        </label>
+      </div>
+      <label className="grupo grupo-idioma">
+        <span className="rotulo">Traduzir para</span>
         <select value={idioma} onChange={e => setIdioma(Number(e.target.value))}>
-          {IDIOMAS.map(i => <option key={i.v} value={i.v}>{i.code} · {i.nome}</option>)}
+          {IDIOMAS.map(i => <option key={i.v} value={i.v}>{i.nome} ({i.code})</option>)}
         </select>
       </label>
       <button className="btn primario" disabled={enviando}>{enviando ? 'Enviando…' : 'Enviar'}</button>
+      <p className="dica">O idioma do original é detectado sozinho.</p>
       {erro && <p className="erro-envio" role="alert">{erro}</p>}
     </form>
   )
 }
 
-function Linha({ t, onAtualizado, onExcluido }) {
+
+
+function Livro({ t, onAtualizado, onExcluido }) {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState(null)
 
@@ -212,34 +385,51 @@ function Linha({ t, onAtualizado, onExcluido }) {
   const concluido = t.status === 'Concluido'
 
   return (
-    <tr data-status={t.status}>
-      <td className="destino" data-lang={t.idiomaDestino}>
-        <span className="codigo" title={idioma?.nome}>{t.idiomaDestino.toUpperCase()}</span>
-        {t.idiomaOrigem && <span className="origem">de {ORIGEM[t.idiomaOrigem] ?? t.idiomaOrigem}</span>}
-      </td>
-      <td className="arquivo-nome">{t.arquivo}</td>
-      <td className="paginas">
-        <span className="progresso" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`Progresso de ${t.arquivo}`}>
-          <i style={{ width: `${pct}%` }} />
-        </span>
-        <span className="num">{t.totalPaginas ? `${t.paginasTraduzidas}/${t.totalPaginas}` : '—'}</span>
-      </td>
-      <td className="situacao">
-        <span className="estado"><i className="marca" aria-hidden="true" />{STATUS[t.status]}</span>
+    <li className="livro" data-status={t.status}>
+      <Capa id={t.id} destino={t.idiomaDestino} idioma={idioma} />
+      <div className="livro-corpo">
+        <h3 className="livro-titulo" title={t.arquivo}>{t.arquivo.replace(/.pdf$/i, '')}</h3>
+        <p className="livro-idiomas">
+          {t.idiomaOrigem ? `De ${ORIGEM[t.idiomaOrigem] ?? t.idiomaOrigem} para` : 'Para'} {idioma?.nome.toLowerCase() ?? t.idiomaDestino}{!t.idiomaOrigem && ' · original ainda não detectado'}
+        </p>
+        <div className="paginas">
+          <span className="progresso" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`Progresso de ${t.arquivo}`}>
+            <i style={{ width: `${pct}%` }} />
+          </span>
+          <span className="num">{t.totalPaginas ? `${t.paginasTraduzidas}/${t.totalPaginas} pág.` : '—'}</span>
+        </div>
+        <div className="livro-linha">
+          <span className="estado"><i className="marca" aria-hidden="true" />{STATUS[t.status]}</span>
+          <time className="enviado" dateTime={t.criadoEm}>{dataHora.format(new Date(t.criadoEm))}</time>
+        </div>
         {t.status === 'Erro' && t.erro && <span className="motivo">{t.erro}</span>}
         {erro && <span className="motivo" role="alert">{erro}</span>}
-      </td>
-      <td className="enviado"><time dateTime={t.criadoEm}>{dataHora.format(new Date(t.criadoEm))}</time></td>
-      <td className="acoes">
-        {ATIVOS.includes(t.status) && <button className="btn" disabled={ocupado} onClick={() => acao(api.pausar)}>Pausar</button>}
-        {['Pausado', 'Erro'].includes(t.status) && <button className="btn" disabled={ocupado} onClick={() => acao(api.retomar)}>Retomar</button>}
-        {(concluido || t.paginasTraduzidas > 0) && (
-          <a className={`btn${concluido ? ' primario' : ''}`} href={api.pdfUrl(t.id)} download>
-            {concluido ? 'Baixar PDF' : 'Baixar prévia'}
-          </a>
-        )}
-        {t.status !== 'Traduzindo' && <button className="btn" disabled={ocupado} onClick={excluir}>Excluir</button>}
-      </td>
-    </tr>
+        <div className="acoes">
+          {ATIVOS.includes(t.status) && <Acao icone={ICONES.pausar} rotulo="Pausar" disabled={ocupado} onClick={() => acao(api.pausar)} />}
+          {['Pausado', 'Erro'].includes(t.status) && <Acao icone={ICONES.retomar} rotulo="Retomar" disabled={ocupado} onClick={() => acao(api.retomar)} />}
+          {(concluido || t.paginasTraduzidas > 0) && (
+            <Acao as="a" className={concluido ? 'primario' : ''} icone={ICONES.baixar} rotulo={concluido ? 'Baixar PDF' : 'Baixar prévia'} href={api.pdfUrl(t.id)} download />
+          )}
+          {t.status !== 'Traduzindo' && <Acao className="perigo" icone={ICONES.excluir} rotulo="Excluir" disabled={ocupado} onClick={excluir} />}
+        </div>
+      </div>
+    </li>
+  )
+}
+
+// Primeira página do original (GET /traducoes/{id}/capa). Se falhar, fica um ícone de documento.
+function Capa({ id, destino, idioma }) {
+  const [falhou, setFalhou] = useState(false)
+  const src = api.capaUrl(id)
+  return (
+    <div className="capa">
+      {falhou ? (
+        <span className="capa-vazia"><Icone><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5" /></Icone></span>
+      ) : <>
+        <img className="capa-fundo" src={src} alt="" aria-hidden="true" loading="lazy" />
+        <img className="capa-img" src={src} alt="" loading="lazy" onError={() => setFalhou(true)} />
+      </>}
+      <span className="codigo" title={`Traduzido para ${idioma?.nome ?? destino}`}>{destino.toUpperCase()}</span>
+    </div>
   )
 }

@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.HasPostgresExtension("unaccent"); // busca sem acento na listagem (TranslationRepository.Filtered)
         // Tabelas de tradução mantêm os nomes em português da versão original: não renomear sem migrar os dados.
         b.Entity<Translation>(e =>
         {

@@ -2,15 +2,34 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f1e7" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <title>PdfTradutor</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
-      document.documentElement.dataset.tema = localStorage.getItem('tema')
-        || (matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro')
+      // Temas antigos gravados (salvia, argila, nevoa) caem no padrão do sistema.
+      var tema = localStorage.getItem('tema')
+      document.documentElement.dataset.tema = tema === 'claro' || tema === 'escuro' ? tema
+        : matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro'
+      if (document.documentElement.dataset.tema === 'escuro') document.querySelector('meta[name="theme-color"]').content = '#0f131b'
     </script>
+    <!-- Abertura: aparece enquanto o JavaScript carrega; o React a substitui ao montar. Estilo próprio porque o CSS do app ainda pode não ter chegado. -->
+    <style>
+      .abertura { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 0.9rem;
+        background: #f6f1e7; color: #5b6272; font: 500 0.875rem/1.4 system-ui, "Segoe UI", sans-serif; }
+      [data-tema="escuro"] .abertura { background: #0f131b; color: #a3a9b5; }
+      .abertura img { width: 3.5rem; height: 3.5rem; animation: abertura 1.4s ease-in-out infinite; }
+      @keyframes abertura { 50% { opacity: 0.55; transform: scale(0.94); } }
+      @media (prefers-reduced-motion: reduce) { .abertura img { animation: none; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="abertura" role="status"><img src="/favicon.svg" alt="" />Carregando PdfTradutor…</div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
