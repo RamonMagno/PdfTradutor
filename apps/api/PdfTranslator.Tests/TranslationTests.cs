@@ -121,4 +121,27 @@ public class TranslationTests
         Assert.Equal("English", TranslationProcessor.LanguageName("The language is English."));
         Assert.Equal("Portuguese", TranslationProcessor.LanguageName("Portuguese (Brazil)"));
     }
+
+    [Fact]
+    public async Task Inline_markup_protects_links_and_falls_back_when_model_breaks_asterisks()
+    {
+        // URL âncora [https://...](lnk:1) é protegida inteira; texto âncora [docs](lnk:2) protege só lnk:2.
+        var (masked, kept) = TranslationProcessor.Protect("Invite: [https://bit.ly/x](lnk:1) and [the docs](lnk:2)");
+        Assert.Equal("Invite: ⟦1⟧ and [the docs](⟦2⟧)", masked);
+        Assert.Equal("Convite: [https://bit.ly/x](lnk:1) e [os docs](lnk:2)",
+            TranslationProcessor.Restore("Convite: ⟦1⟧ e [os docs](⟦2⟧)", kept));
+
+        // Modelo mantém **negrito** válido -> aceita na 1ª tentativa.
+        var ok = new FakeModel((_, _) => "Use **10 segundos** aqui.");
+        var res = await TranslationProcessor.TranslateSegmentAsync(ok, "Use **10 seconds** here.", "Portuguese", null, default, hasMarkup: true);
+        Assert.Equal("Use **10 segundos** aqui.", res);
+        Assert.Single(ok.Prompts);
+
+        // Modelo devolve ** desbalanceado nas 2 primeiras tentativas -> 3ª tentativa vai sem marcação inline.
+        var broken = new FakeModel((_, n) => n <= 2 ? "Use **10 segundos aqui." : "Use 10 segundos aqui.");
+        var fallback = await TranslationProcessor.TranslateSegmentAsync(broken, "Use **10 seconds** here.", "Portuguese", null, default, hasMarkup: true);
+        Assert.Equal("Use 10 segundos aqui.", fallback);
+        Assert.Equal(3, broken.Prompts.Count);
+        Assert.DoesNotContain("**", broken.Prompts[2]);
+    }
 }

@@ -82,4 +82,92 @@ public class PdfWriterLayoutTests
     [Fact] // Causa 4: uma linha de tabela mais alta que a página não se divide.
     public void TableRowTallerThanPage() => AssertWrites(Page(
         new Element(ElementType.Table, "a\n" + Words("célula", 3000), Box: new(700, 600, 50, 545), FontSize: 9, Columns: [100, 400])));
+
+    [Fact] // Capa full-bleed esticada (aspecto bruto diferente da caixa do PDF) e sem número de página no rodapé.
+    public void FullBleedCoverPreservesBoxProportionsWithoutFooterPageNumber()
+    {
+        // PNG 1x2 (aspecto 0.5) desenhado numa caixa full-bleed 612x792 (aspecto 0.773): deve preencher 612x792 sem rodapé.
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAACCAYAAACZgbYnAAAAEElEQVR42mP8z8BQz0AEYBxVSF+FABJADveWkH6oAAAAAElFTkSuQmCC");
+        var cover = new DocumentPage(612, 792, 72, 540,
+            [new Element(ElementType.Image, "", png, 612, Box: new(792, 0, 0, 612))],
+            HasPageNumber: false);
+        var bytes = new PdfWriter().Write(new DocumentContent([cover], []));
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(bytes);
+        Assert.Equal(1, pdf.NumberOfPages);
+        var pg = pdf.GetPage(1);
+        Assert.Empty(pg.GetWords()); // sem número "1" no rodapé
+        var img = pg.GetImages().Single();
+        Assert.InRange(img.BoundingBox.Width, 610, 612.5);
+        Assert.InRange(img.BoundingBox.Height, 790, 792.5);
+    }
+
+    [Fact] // Rodapé condicional: só aparece número de página quando HasPageNumber é true.
+    public void FooterPageNumberIsConditional()
+    {
+        var pNo = new DocumentPage(595, 842, 50, 545, [P("Texto sem numero.", new(700, 685, 50, 545))], HasPageNumber: false);
+        var pYes = new DocumentPage(595, 842, 50, 545, [P("Texto com numero.", new(700, 685, 50, 545))], HasPageNumber: true);
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(new PdfWriter().Write(new DocumentContent([pNo, pYes], [])));
+        Assert.DoesNotContain(pdf.GetPage(1).GetWords(), w => w.Text == "1");
+        Assert.Contains(pdf.GetPage(2).GetWords(), w => w.Text == "2" && w.BoundingBox.Bottom < 80);
+    }
+
+    [Fact] // Formatação inline (**negrito**, *itálico*) e proteção de asteriscos literais quando HasMarkup = false.
+    public void InlineBoldItalicAndLiteralAsterisks()
+    {
+        var pRich = new Element(ElementType.Paragraph, "Normal **forte** e *enfase* fim.", Alignment: Alignment.Left,
+            Box: new(700, 680, 50, 545), FontSize: 11, HasMarkup: true);
+        var pLiteral = new Element(ElementType.Paragraph, "Expr **kwargs e 2 * 3.", Alignment: Alignment.Left,
+            Box: new(650, 630, 50, 545), FontSize: 11, HasMarkup: false);
+        var bytes = new PdfWriter().Write([Page(pRich, pLiteral)]);
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(bytes);
+        var words = pdf.GetPage(1).GetWords().ToList();
+        var forte = words.First(w => w.Text == "forte");
+        var enfase = words.First(w => w.Text == "enfase");
+        var normal = words.First(w => w.Text == "Normal");
+        Assert.Contains("Bold", forte.Letters[0].FontName, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Italic", enfase.Letters[0].FontName, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Bold", normal.Letters[0].FontName, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(words, w => w.Text == "**kwargs");
+    }
+
+    [Fact] // Round-trip de links internos (com transbordo de página), links externos e bookmarks laterais (Outlines).
+    public void InternalLinksExternalLinksAndBookmarksSurviveOverflow()
+    {
+        var tocLink = new ElementLink(TargetPage: 3, Color: "#0000ED", Underline: true);
+        var extLink = new ElementLink(Uri: "https://example.org/docs", Color: "#0000ED", Underline: true);
+
+        // Página 1: sumário apontando para página original 3 + link externo inline.
+        var page1 = new DocumentPage(595, 842, 50, 545,
+        [
+            new(ElementType.Paragraph, "Capítulo 1", Alignment: Alignment.Left, Box: new(750, 735, 50, 300), FontSize: 12, Link: tocLink),
+            new(ElementType.Paragraph, "Veja [a documentação](lnk:1) agora.", Alignment: Alignment.Left, Box: new(710, 695, 50, 400), FontSize: 11, HasMarkup: true, InlineLinks: [extLink]),
+        ]);
+        // Página 2: muito texto -> transborda para 2 páginas no PDF traduzido (páginas 2 e 3)!
+        var page2 = new DocumentPage(595, 842, 50, 545,
+        [
+            P(Words("overflow", 2500), new(800, 60, 50, 545), size: 12),
+        ]);
+        // Página 3 original -> cai na página >= 4 no PDF traduzido!
+        var page3 = new DocumentPage(595, 842, 50, 545,
+        [
+            new(ElementType.Heading1, "Capítulo 1", Alignment: Alignment.Left, Box: new(750, 725, 50, 350), FontSize: 18),
+        ]);
+
+        var bookmarks = new List<DocumentBookmark> { new("Capítulo 1", 3, []) };
+        var bytes = new PdfWriter().Write(new DocumentContent([page1, page2, page3], bookmarks));
+
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(bytes);
+        Assert.True(pdf.NumberOfPages >= 4, $"Esperado transbordo na pág. 2 (>=4 págs, veio {pdf.NumberOfPages})");
+
+        // Bookmarks apontam para a página traduzida deslocada (última página).
+        Assert.True(pdf.TryGetBookmarks(out var outBm));
+        var node = Assert.IsType<UglyToad.PdfPig.Outline.DocumentBookmarkNode>(Assert.Single(outBm.Roots));
+        Assert.Equal("Capítulo 1", node.Title);
+        Assert.Equal(pdf.NumberOfPages, node.PageNumber);
+
+        // Links internos e externos sobreviveram na página 1!
+        var links = pdf.GetPage(1).GetAnnotations().Where(a => a.Type == UglyToad.PdfPig.Annotations.AnnotationType.Link).ToList();
+        Assert.Contains(links, a => a.Action is UglyToad.PdfPig.Actions.UriAction u && u.Uri == "https://example.org/docs");
+        Assert.Contains(links, a => a.Action is UglyToad.PdfPig.Actions.GoToAction g && g.Destination?.PageNumber == pdf.NumberOfPages);
+    }
 }
