@@ -87,7 +87,7 @@ public class PdfReaderTests
         var bytes = Document.Create(d => d.Page(p => { p.Size(QuestPDF.Helpers.PageSizes.A4); p.Margin(margin); p.Content().Column(content); })).GeneratePdf();
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.pdf");
         File.WriteAllBytes(path, bytes);
-        try { return new PdfReader().Read(path)[0]; }
+        try { return new PdfReader().Read(path).Pages[0]; }
         finally
         {
             File.Delete(path);
@@ -108,7 +108,7 @@ public class PdfReaderTests
         }).GeneratePdf();
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.pdf");
         File.WriteAllBytes(path, bytes);
-        try { Assert.Contains(new PdfReader().Read(path)[0].Elements, e => e.Type == ElementType.Image); }
+        try { Assert.Contains(new PdfReader().Read(path).Pages[0].Elements, e => e.Type == ElementType.Image); }
         finally { File.Delete(path); }
         Assert.False(Directory.Exists(path + ".ocr"));
     }
@@ -234,5 +234,127 @@ public class PdfReaderTests
         Assert.Equal("Consolas", PdfWriter.Family(new(ElementType.Code, "x"), avail));
         Assert.Null(PdfWriter.Family(new(ElementType.Paragraph, "x"), avail));
         Assert.Null(PdfWriter.Family(new(ElementType.Paragraph, "x", Serif: true), new HashSet<string>(["Lato"])));
+    }
+
+    [Fact]
+    public void Bold_subheadings_split_from_paragraphs_and_multiline_heading_stays_bold()
+    {
+        var st = new Stats(10, [50, 50], [450, 450], [20, 16]);
+        static Ln L(double left, double right, double size, string text, bool allBold, double top, List<StyledWord>? words = null) =>
+            new(top, top - size, left, right, size, text, allBold ? text : "", allBold, Words: words);
+
+        // Subtítulo AllBold colado no parágrafo abaixo: SplitBlock separa.
+        var split = SplitBlock([
+            L(50, 220, 11, "Join the community", true, 500, [new("Join", true, false, null), new("the", true, false, null), new("community", true, false, null)]),
+            L(50, 450, 10, "We created a Discord group.", false, 486, [new("We", false, false, null), new("created", false, false, null), new("a", false, false, null), new("Discord", false, false, null), new("group.", false, false, null)]),
+        ], 10).ToList();
+        Assert.Equal(2, split.Count);
+        Assert.Equal(ElementType.Heading3, Classify(new Feat(0, 800, split[0]), st, []).Type);
+        Assert.Equal(ElementType.Paragraph, Classify(new Feat(0, 800, split[1]), st, []).Type);
+
+        // Subtítulo AllBold com 2 linhas (como "Step 1 - Understand the Problem and Establish Design / Scope"): vira Heading3.
+        var twoLine = Classify(new Feat(0, 800, [
+            L(50, 440, 11, "Step 1 - Understand the Problem and Establish Design", true, 500),
+            L(50, 110, 11, "Scope", true, 485),
+        ]), st, []);
+        Assert.Equal(ElementType.Heading3, twoLine.Type);
+
+        // Negrito inline atravessando quebra de linha NÃO divide o bloco e vira **...** contínuo.
+        var inlineLines = new List<Ln>
+        {
+            L(50, 450, 10, "Round it up. 10 is used", false, 500, [new("Round", false, false, null), new("it", false, false, null), new("up.", false, false, null), new("10", true, false, null), new("is", true, false, null), new("used", true, false, null)]),
+            L(50, 450, 10, "throughout this book daily.", false, 486, [new("throughout", true, false, null), new("this", true, false, null), new("book", true, false, null), new("daily.", false, false, null)]),
+        };
+        Assert.Single(SplitBlock(inlineLines, 10).ToList());
+        var para = Classify(new Feat(0, 800, inlineLines), st, []);
+        Assert.True(para.HasMarkup);
+        Assert.Equal("Round it up. **10 is used throughout this book** daily.", para.Text);
+
+        // Continuação em negrito iniciando com minúscula não deve virar GlossaryEntry com ": ".
+        var lowerBold = Classify(new Feat(0, 800, [
+            L(50, 450, 10, "throughout this book to represent seconds.", false, 480,
+                [new("throughout", true, false, null), new("this", true, false, null), new("book", true, false, null), new("to", false, false, null), new("represent", false, false, null), new("seconds.", false, false, null)])
+        ]), st, []);
+        Assert.Equal(ElementType.Paragraph, lowerBold.Type);
+        Assert.Equal("**throughout this book** to represent seconds.", lowerBold.Text);
+    }
+
+    [Fact]
+    public void Vector_bullet_list_with_wrapped_lines_stays_list_item_not_quote()
+    {
+        var st = new Stats(10, [50, 50], [450, 450], [20]);
+        var lines = new List<Ln>
+        {
+            new(500, 490, 90, 420, 10, "Data privacy. Location info is sensitive data.", "", false, HasBullet: true),
+            new(486, 476, 90, 420, 10, "We need to comply with GDPR and CCPA regulations.", "", false, HasBullet: false),
+            new(472, 462, 90, 420, 10, "High availability. Handle spikes in traffic.", "", false, HasBullet: true),
+        };
+        var blocks = SplitBlock(lines, 10).ToList();
+        Assert.Equal(2, blocks.Count);
+        Assert.Equal(ElementType.ListItem, Classify(new Feat(0, 800, blocks[0]), st, []).Type);
+        Assert.Equal(ElementType.ListItem, Classify(new Feat(0, 800, blocks[1]), st, []).Type);
+    }
+
+    [Fact]
+    public void Distinct_links_are_not_merged_in_split_or_batch()
+    {
+        var l1 = new ElementLink(TargetPage: 8, Color: "#0000ED", Underline: true);
+        var l2 = new ElementLink(TargetPage: 13, Color: "#0000ED", Underline: true);
+        var split = SplitBlock([
+            new(700, 688, 70, 200, 12, "FOREWORD", "", false, LineLink: l1),
+            new(684, 672, 70, 300, 12, "Chapter 1. Proximity Service", "", false, LineLink: l2),
+        ], 12).ToList();
+        Assert.Equal(2, split.Count);
+
+        var batched = Batch([
+            new(ElementType.Paragraph, "FOREWORD", Alignment: Alignment.Left, Box: new(700, 688, 70, 200), Link: l1),
+            new(ElementType.Paragraph, "Chapter 1", Alignment: Alignment.Left, Box: new(684, 672, 70, 300), Link: l2),
+        ], 1500);
+        Assert.Equal(2, batched.Count);
+    }
+
+    [Fact]
+    public void Page_number_detection_matches_original_presence()
+    {
+        QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
+        var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+        // PDF sem números de página -> HasPageNumber == false em todas.
+        var noNumPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.pdf");
+        File.WriteAllBytes(noNumPath, Document.Create(d =>
+        {
+            for (int k = 0; k < 4; k++)
+                d.Page(p => { p.Size(QuestPDF.Helpers.PageSizes.A4); p.Margin(50); p.Content().Text($"Chapter {k + 1} content without pagination."); });
+        }).GeneratePdf());
+
+        // PDF com capa só de imagem + 4 páginas numeradas -> capa false, páginas 2..5 true.
+        var numPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.pdf");
+        File.WriteAllBytes(numPath, Document.Create(d =>
+        {
+            d.Page(p => { p.Size(QuestPDF.Helpers.PageSizes.A4); p.Content().Image(png); });
+            for (int k = 0; k < 4; k++)
+                d.Page(p =>
+                {
+                    p.Size(QuestPDF.Helpers.PageSizes.A4);
+                    p.Margin(50);
+                    p.Content().Text($"Body text on page {k + 2} with enough words.");
+                    p.Footer().AlignCenter().Text($"{k + 2}");
+                });
+        }).GeneratePdf());
+
+        try
+        {
+            var noNum = new PdfReader().Read(noNumPath);
+            Assert.All(noNum.Pages, pg => Assert.False(pg.HasPageNumber));
+
+            var withNum = new PdfReader().Read(numPath);
+            Assert.False(withNum.Pages[0].HasPageNumber);
+            Assert.All(withNum.Pages.Skip(1), pg => Assert.True(pg.HasPageNumber));
+        }
+        finally
+        {
+            File.Delete(noNumPath);
+            File.Delete(numPath);
+        }
     }
 }
