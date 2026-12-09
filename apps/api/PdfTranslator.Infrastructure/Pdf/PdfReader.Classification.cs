@@ -7,69 +7,227 @@ namespace PdfTranslator.Infrastructure.Pdf;
 // Decide o tipo de cada bloco de texto (título, nota, legenda, lista...) a partir de tamanho de fonte, margens e posição.
 public partial class PdfReader
 {
-    static readonly Regex CaptionStart = new(@"^(Figura|Fig\.|Figure|Tabela|Table|Quadro|Gráfico)\s*\d+([.\-–]\d+)*\s*[.:–—]", RegexOptions.IgnoreCase); // "Figura 2-1." sim; "Figure 2-3 shows" não
+    // "Figura 2-1." sim; "Figure 2-3 shows" não.
+    static readonly Regex CaptionStart = new(
+        @"^(Figura|Fig\.|Figure|Tabela|Table|Quadro|Gráfico)\s*\d+([.\-–]\d+)*\s*[.:–—]",
+        RegexOptions.IgnoreCase);
+
+    const string FootnoteMarkers = "*†‡¹²³";
+    const double MonoCharWidth = .55; // largura de um caractere mono, em múltiplos do tamanho da fonte
 
     // A regra: a primeira condição que casar decide o elemento. Ordem importa (nota antes de legenda antes de título...).
-    internal static Element Classify(Feat f, Stats s, List<(double Top, double Bottom)> imgs)
+    internal static Element Classify(PdfBlock block, BodyStats stats, List<(double Top, double Bottom)> imageVerticalRanges)
     {
-        double mL = s.ML[f.Page % 2], mR = s.MR[f.Page % 2], w = Math.Max(mR - mL, 1), gapL = f.Left - mL, gapR = mR - f.Right;
-        var text = f.Text;
-        var blockLink = f.LineLink;
-        bool blockBold = f.AllBold, blockItalic = f.AllItalic;
+        int parity = block.Page % 2;
+        double marginLeft = stats.MarginLeft[parity];
+        double marginRight = stats.MarginRight[parity];
+        double bodyWidth = Math.Max(marginRight - marginLeft, 1);
+        double gapLeft = block.Left - marginLeft;
+        double gapRight = marginRight - block.Right;
+        var text = block.Text;
+        var firstLine = block.Lines[0];
 
-        Element Styled(ElementType k, Alignment a = Alignment.Justify)
+        Element Styled(ElementType type, Alignment alignment = Alignment.Justify) =>
+            StyledElement(block, type, alignment);
+
+        if (block.Lines.All(line => line.Mono))
         {
-            bool effectiveBold = blockBold || k is ElementType.Heading1 or ElementType.Heading2 or ElementType.Heading3;
-            bool effectiveItalic = blockItalic || k is ElementType.Quote or ElementType.Caption;
-            var (fmt, hasMarkup, inlineLinks) = BuildFormattedText(f.Lines, effectiveBold, effectiveItalic, blockLink);
-            return new(k, fmt, null, 0, a, Bold: blockBold, Italic: blockItalic, HasMarkup: hasMarkup, Link: blockLink, InlineLinks: inlineLinks);
+            return CodeElement(block);
         }
 
-        if (f.Lines.All(l => l.Mono)) // preserva quebras e indentação (~0,55em por caractere)
-            return new(ElementType.Code, string.Join("\n", f.Lines.Select(l => new string(' ', (int)Math.Round((l.Left - f.Left) / (l.Size * .55))) + l.Text)), null, 0, Alignment.Left);
+        var alignment = DetectAlignment(block, marginLeft, marginRight, bodyWidth);
+        var headingAlignment = alignment == Alignment.Justify ? Alignment.Left : alignment;
+        var bodyAlignment = stats.Justified ? Alignment.Justify : Alignment.Left; // texto corrido segue o livro
 
-        // Linhas de largura diferente distinguem texto centralizado/à direita de um bloco recuado e justificado.
-        var lefts = f.Lines.Select(l => l.Left).ToList();
-        bool ragged = f.Lines.Count == 1 || lefts.Max() - lefts.Min() > 3;
-        var align = ragged && gapL > .08 * w && gapR > .08 * w && f.Lines.All(l => Math.Abs((l.Left - mL) - (mR - l.Right)) < .03 * w) ? Alignment.Center
-            : ragged && gapL > .2 * w && f.Lines.All(l => mR - l.Right < .02 * w) ? Alignment.Right
-            : Alignment.Justify;
-        var headAlign = align == Alignment.Justify ? Alignment.Left : align;
-        var body = s.Justified ? Alignment.Justify : Alignment.Left; // texto corrido segue o livro: justificado ou à esquerda
+        if (block.Size < stats.Body * .9 && LooksLikeFootnote(block, text))
+        {
+            return Styled(ElementType.Footnote, bodyAlignment);
+        }
 
-        if (f.Size < s.Body * .9 && (f.Bottom < f.PageH * .2 || char.IsDigit(text[0]) || "*†‡¹²³".Contains(text[0])))
-            return Styled(ElementType.Footnote, body);
-        bool nearImg = imgs.Any(m => (m.Bottom - f.Top) is > -5 and < 30 || (f.Bottom - m.Top) is > -5 and < 30);
-        if (f.Size <= s.Body + .5 && f.Lines.Count <= 4 && (CaptionStart.IsMatch(text) || nearImg && (f.Size < s.Body * .95 || align == Alignment.Center)))
+        if (IsCaption(block, stats, text, alignment, imageVerticalRanges))
+        {
             return Styled(ElementType.Caption, Alignment.Center);
-        if (f.Lines.Count <= 3 && f.Size > s.Body * 1.15)
-            return Styled(Math.Min(s.Heads.Count(h => h > f.Size + .25), 2) switch { 0 => ElementType.Heading1, 1 => ElementType.Heading2, _ => ElementType.Heading3 }, headAlign);
-        if (f.Lines.Count <= 3 && blockBold && text.Length < 150 && !text.EndsWith('.'))
-            return Styled(ElementType.Heading3, headAlign);
-        if (f.Lines[0].HasBullet || gapL < .1 * w && Bullet.IsMatch(text))
+        }
+
+        if (block.Lines.Count <= 3 && block.Size > stats.Body * 1.15)
+        {
+            return Styled(HeadingLevel(block.Size, stats.HeadingSizes), headingAlignment);
+        }
+
+        if (block.Lines.Count <= 3 && block.AllBold && text.Length < 150 && !text.EndsWith('.'))
+        {
+            return Styled(ElementType.Heading3, headingAlignment);
+        }
+
+        if (firstLine.HasBullet || (gapLeft < .1 * bodyWidth && Bullet.IsMatch(text)))
+        {
             return Styled(ElementType.ListItem, Alignment.Left);
+        }
+
         // Bloco inteiro que é um link (ex.: entrada do sumário): mantém alinhamento sem cair em Quote ou ListItem.
-        if (blockLink != null)
-            return Styled(ElementType.Paragraph, align == Alignment.Justify ? Alignment.Left : align);
-        var term = f.Lines[0].BoldTerm;
-        if (term.Length > 0 && !char.IsLower(term[0]) && !f.Lines[0].AllBold && text.StartsWith(term) && !f.Lines.Any(l => l.Words?.Any(wd => wd.Link != null) == true))
+        if (block.LineLink != null)
         {
-            // Normaliza para "termo: definição"; o Render põe em negrito até o primeiro ": ".
-            // shortcut: se o tradutor tirar o ": ", o termo sai sem negrito. Trocar por um campo Term separado se acontecer com frequência.
-            var rest = text[term.Length..].TrimStart(':', '—', '–', '-', '.', ' ');
-            return new(ElementType.GlossaryEntry, $"{term.TrimEnd(':', '.', ',', ' ')}: {rest}", null, 0, Alignment.Left);
+            return Styled(ElementType.Paragraph, headingAlignment);
         }
+
+        if (IsGlossaryEntry(block, text))
+        {
+            return GlossaryElement(firstLine.BoldTerm, text);
+        }
+
         // Lista sem marcador no texto (o marcador é desenho vetorial não detectado): bloco recuado com a maioria das linhas curtas.
-        // Linha que começa com maiúscula/dígito abre item; as demais continuam o item anterior.
-        if (align == Alignment.Justify && gapL > .03 * w && f.Lines.Count >= 2 && f.Lines.Count(l => l.Right - l.Left < .6 * w) * 2 >= f.Lines.Count)
+        bool mostLinesAreShort = block.Lines.Count(line => line.Right - line.Left < .6 * bodyWidth) * 2 >= block.Lines.Count;
+        if (alignment == Alignment.Justify && gapLeft > .03 * bodyWidth && block.Lines.Count >= 2 && mostLinesAreShort)
         {
-            var sb = new StringBuilder();
-            foreach (var l in f.Lines)
-                sb.Append(sb.Length == 0 ? "" : char.IsUpper(l.Text[0]) || char.IsDigit(l.Text[0]) ? "\n" : sb[^1] == '-' ? "" : " ").Append(l.Text);
-            return new(ElementType.ListItem, sb.ToString(), null, 0, Alignment.Left);
+            return UnmarkedListElement(block);
         }
-        if (align == Alignment.Justify && gapL > .05 * w && gapR > .05 * w)
-            return Styled(ElementType.Quote, body);
-        return Styled(ElementType.Paragraph, align == Alignment.Justify ? body : align);
+
+        if (alignment == Alignment.Justify && gapLeft > .05 * bodyWidth && gapRight > .05 * bodyWidth)
+        {
+            return Styled(ElementType.Quote, bodyAlignment);
+        }
+
+        return Styled(ElementType.Paragraph, alignment == Alignment.Justify ? bodyAlignment : alignment);
+    }
+
+    /// <summary>Linhas de largura diferente distinguem texto centralizado/à direita de um bloco recuado e justificado.</summary>
+    static Alignment DetectAlignment(PdfBlock block, double marginLeft, double marginRight, double bodyWidth)
+    {
+        var lineLefts = block.Lines.Select(line => line.Left).ToList();
+        bool isRagged = block.Lines.Count == 1 || lineLefts.Max() - lineLefts.Min() > 3;
+        if (!isRagged)
+        {
+            return Alignment.Justify;
+        }
+
+        double gapLeft = block.Left - marginLeft;
+        double gapRight = marginRight - block.Right;
+
+        bool allLinesCentered = block.Lines.All(line =>
+            Math.Abs((line.Left - marginLeft) - (marginRight - line.Right)) < .03 * bodyWidth);
+        if (gapLeft > .08 * bodyWidth && gapRight > .08 * bodyWidth && allLinesCentered)
+        {
+            return Alignment.Center;
+        }
+
+        bool allLinesTouchRightMargin = block.Lines.All(line => marginRight - line.Right < .02 * bodyWidth);
+        if (gapLeft > .2 * bodyWidth && allLinesTouchRightMargin)
+        {
+            return Alignment.Right;
+        }
+
+        return Alignment.Justify;
+    }
+
+    /// <summary>Texto pequeno perto da base da página, ou que começa com número ou marcador de nota.</summary>
+    static bool LooksLikeFootnote(PdfBlock block, string text) =>
+        block.Bottom < block.PageHeight * .2 || char.IsDigit(text[0]) || FootnoteMarkers.Contains(text[0]);
+
+    static bool IsCaption(PdfBlock block, BodyStats stats, string text, Alignment alignment, List<(double Top, double Bottom)> imageVerticalRanges)
+    {
+        if (block.Size > stats.Body + .5 || block.Lines.Count > 4)
+        {
+            return false;
+        }
+
+        if (CaptionStart.IsMatch(text))
+        {
+            return true;
+        }
+
+        bool isNearImage = imageVerticalRanges.Any(image =>
+            (image.Bottom - block.Top) is > -5 and < 30 || (block.Bottom - image.Top) is > -5 and < 30);
+        return isNearImage && (block.Size < stats.Body * .95 || alignment == Alignment.Center);
+    }
+
+    /// <summary>Heading1 para o maior tamanho de título, Heading2 para o seguinte, Heading3 para os demais.</summary>
+    static ElementType HeadingLevel(double size, List<double> headingSizes)
+    {
+        int largerSizes = headingSizes.Count(headingSize => headingSize > size + .25);
+        return largerSizes switch
+        {
+            0 => ElementType.Heading1,
+            1 => ElementType.Heading2,
+            _ => ElementType.Heading3,
+        };
+    }
+
+    static bool IsGlossaryEntry(PdfBlock block, string text)
+    {
+        var firstLine = block.Lines[0];
+        var term = firstLine.BoldTerm;
+        bool hasInlineLinks = block.Lines.Any(line => line.Words?.Any(word => word.Link != null) == true);
+
+        return term.Length > 0
+            && !char.IsLower(term[0])
+            && !firstLine.AllBold
+            && text.StartsWith(term)
+            && !hasInlineLinks;
+    }
+
+    static Element StyledElement(PdfBlock block, ElementType type, Alignment alignment)
+    {
+        bool isHeading = type is ElementType.Heading1 or ElementType.Heading2 or ElementType.Heading3;
+        bool effectiveBold = block.AllBold || isHeading;
+        bool effectiveItalic = block.AllItalic || type is ElementType.Quote or ElementType.Caption;
+        var blockLink = block.LineLink;
+
+        var (formattedText, hasMarkup, inlineLinks) = BuildFormattedText(block.Lines, effectiveBold, effectiveItalic, blockLink);
+        return new Element(
+            type,
+            formattedText,
+            Alignment: alignment,
+            Bold: block.AllBold,
+            Italic: block.AllItalic,
+            HasMarkup: hasMarkup,
+            Link: blockLink,
+            InlineLinks: inlineLinks);
+    }
+
+    /// <summary>Código: preserva quebras e indentação (recuo convertido em espaços).</summary>
+    static Element CodeElement(PdfBlock block)
+    {
+        var codeLines = block.Lines.Select(line =>
+        {
+            int indentChars = (int)Math.Round((line.Left - block.Left) / (line.Size * MonoCharWidth));
+            return new string(' ', indentChars) + line.Text;
+        });
+        return new Element(ElementType.Code, string.Join("\n", codeLines), Alignment: Alignment.Left);
+    }
+
+    /// <summary>
+    /// Normaliza para "termo: definição"; o Render põe em negrito até o primeiro ": ".
+    /// shortcut: se o tradutor tirar o ": ", o termo sai sem negrito. Trocar por um campo Term separado se acontecer com frequência.
+    /// </summary>
+    static Element GlossaryElement(string term, string text)
+    {
+        var definition = text[term.Length..].TrimStart(':', '—', '–', '-', '.', ' ');
+        var normalizedTerm = term.TrimEnd(':', '.', ',', ' ');
+        return new Element(ElementType.GlossaryEntry, $"{normalizedTerm}: {definition}", Alignment: Alignment.Left);
+    }
+
+    /// <summary>Linha que começa com maiúscula/dígito abre item; as demais continuam o item anterior.</summary>
+    static Element UnmarkedListElement(PdfBlock block)
+    {
+        var builder = new StringBuilder();
+        foreach (var line in block.Lines)
+        {
+            if (builder.Length > 0)
+            {
+                bool opensNewItem = char.IsUpper(line.Text[0]) || char.IsDigit(line.Text[0]);
+                if (opensNewItem)
+                {
+                    builder.Append('\n');
+                }
+                else if (builder[^1] != '-')
+                {
+                    builder.Append(' ');
+                }
+            }
+
+            builder.Append(line.Text);
+        }
+
+        return new Element(ElementType.ListItem, builder.ToString(), Alignment: Alignment.Left);
     }
 }

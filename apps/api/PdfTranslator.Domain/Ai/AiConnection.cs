@@ -24,20 +24,37 @@ public class AiConnection
 
     public void Update(string name, string? baseUrl)
     {
-        if (string.IsNullOrWhiteSpace(name)) throw new DomainException("Informe um nome para a conexão.");
-        baseUrl = string.IsNullOrWhiteSpace(baseUrl) ? null : baseUrl.Trim().TrimEnd('/');
-        if (baseUrl == null && AiProviders.DefaultBaseUrl(Provider) == null)
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new DomainException("Informe um nome para a conexão.");
+        }
+
+        string? normalizedUrl = string.IsNullOrWhiteSpace(baseUrl) ? null : baseUrl.Trim().TrimEnd('/');
+
+        if (normalizedUrl == null && AiProviders.DefaultBaseUrl(Provider) == null)
+        {
             throw new DomainException($"O provedor {Provider} exige a URL da API.");
-        if (baseUrl != null && !(Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
+        }
+
+        if (normalizedUrl != null && !IsHttpUrl(normalizedUrl))
+        {
             throw new DomainException("A URL da API deve começar com http:// ou https://.");
+        }
+
         Name = name.Trim();
-        BaseUrl = baseUrl;
+        BaseUrl = normalizedUrl;
     }
+
+    static bool IsHttpUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
 
     public void SetApiKey(string? protectedApiKey)
     {
         if (protectedApiKey == null && AiProviders.RequiresApiKey(Provider))
+        {
             throw new DomainException($"O provedor {Provider} exige uma chave de API.");
+        }
+
         ProtectedApiKey = protectedApiKey;
     }
 }

@@ -129,6 +129,10 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("Arquivo");
 
+                    b.Property<DateTime?>("PrioritizedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("PriorizadoEm");
+
                     b.Property<string>("SourceLanguage")
                         .HasColumnType("text")
                         .HasColumnName("IdiomaOrigem");

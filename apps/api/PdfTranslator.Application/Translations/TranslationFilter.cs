@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json.Serialization;
 using PdfTranslator.Domain.Translations;
 
 namespace PdfTranslator.Application.Translations;
@@ -12,14 +13,27 @@ namespace PdfTranslator.Application.Translations;
 public record TranslationFilter(IReadOnlyList<SearchTerm> Terms, IReadOnlyList<TranslationStatus> Statuses, string? TargetLanguage)
 {
     public static readonly TranslationFilter None = new([], [], null);
-    const int MaxTerms = 6, MaxTermLength = 60;
+
+    const int MaxTerms = 6;
+    const int MaxTermLength = 60;
+
+    static readonly char[] WordSeparators = [' ', '-', '_', '.', ',', ';', '/', '\\', '(', ')'];
+    static readonly string[] TargetLanguageCodes = ["pt", "en", "es"];
 
     // Apelido (já sem acento, minúsculo) → código do idioma. O nome em inglês (origem) sai de Languages.EnglishName.
     static readonly Dictionary<string, string> LanguageAliases = new()
     {
-        ["pt"] = "pt", ["portugues"] = "pt", ["portuguese"] = "pt", ["ptbr"] = "pt",
-        ["en"] = "en", ["ingles"] = "en", ["english"] = "en",
-        ["es"] = "es", ["espanhol"] = "es", ["spanish"] = "es", ["espanol"] = "es",
+        ["pt"] = "pt",
+        ["portugues"] = "pt",
+        ["portuguese"] = "pt",
+        ["ptbr"] = "pt",
+        ["en"] = "en",
+        ["ingles"] = "en",
+        ["english"] = "en",
+        ["es"] = "es",
+        ["espanhol"] = "es",
+        ["spanish"] = "es",
+        ["espanol"] = "es",
     };
 
     /// <param name="search">Texto livre (parâmetro busca).</param>
@@ -27,36 +41,87 @@ public record TranslationFilter(IReadOnlyList<SearchTerm> Terms, IReadOnlyList<T
     /// <param name="targetLanguage">pt, en ou es (parâmetro idioma).</param>
     public static TranslationFilter Parse(string? search, string? statuses, string? targetLanguage)
     {
-        var terms = Normalize(search ?? "")
-            .Split([' ', '-', '_', '.', ',', ';', '/', '\\', '(', ')'], StringSplitOptions.RemoveEmptyEntries)
-            .Distinct().Take(MaxTerms)
-            .Select(w => w.Length > MaxTermLength ? w[..MaxTermLength] : w)
-            .Select(w => LanguageAliases.TryGetValue(w, out var code)
-                ? new SearchTerm(w, Languages.EnglishName(code), code)
-                : new SearchTerm(w, null, null))
-            .ToList();
+        var terms = ParseTerms(search);
+        var parsedStatuses = ParseStatuses(statuses);
+        var language = ParseTargetLanguage(targetLanguage);
+        return new(terms, parsedStatuses, language);
+    }
 
-        var parsed = new List<TranslationStatus>();
-        foreach (var name in (statuses ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    static List<SearchTerm> ParseTerms(string? search)
+    {
+        return Normalize(search ?? "")
+            .Split(WordSeparators, StringSplitOptions.RemoveEmptyEntries)
+            .Distinct()
+            .Take(MaxTerms)
+            .Select(word => word.Length > MaxTermLength ? word[..MaxTermLength] : word)
+            .Select(CreateTerm)
+            .ToList();
+    }
+
+    static SearchTerm CreateTerm(string word)
+    {
+        if (LanguageAliases.TryGetValue(word, out var languageCode))
         {
-            var s = Enum.GetValues<TranslationStatus>().Cast<TranslationStatus?>().FirstOrDefault(x => StatusNames.Of(x!.Value) == name)
-                ?? throw new InvalidInputException($"situacao inválida: {name}. Use {string.Join(", ", Enum.GetValues<TranslationStatus>().Select(StatusNames.Of))}.");
-            if (!parsed.Contains(s)) parsed.Add(s);
+            return new SearchTerm(word, Languages.EnglishName(languageCode), languageCode);
         }
 
-        var lang = string.IsNullOrWhiteSpace(targetLanguage) ? null : targetLanguage.Trim().ToLowerInvariant();
-        if (lang is not (null or "pt" or "en" or "es")) throw new InvalidInputException("idioma deve ser pt, en ou es.");
+        return new SearchTerm(word, SourceLanguage: null, TargetLanguage: null);
+    }
 
-        return new(terms, parsed, lang);
+    static List<TranslationStatus> ParseStatuses(string? statuses)
+    {
+        var allStatuses = Enum.GetValues<TranslationStatus>();
+        var parsed = new List<TranslationStatus>();
+        var names = (statuses ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        foreach (var name in names)
+        {
+            if (!allStatuses.Any(status => StatusNames.Of(status) == name))
+            {
+                string validNames = string.Join(", ", allStatuses.Select(StatusNames.Of));
+                throw new InvalidInputException($"situacao inválida: {name}. Use {validNames}.");
+            }
+
+            var status = StatusNames.Parse(name);
+            if (!parsed.Contains(status))
+            {
+                parsed.Add(status);
+            }
+        }
+
+        return parsed;
+    }
+
+    static string? ParseTargetLanguage(string? targetLanguage)
+    {
+        if (string.IsNullOrWhiteSpace(targetLanguage))
+        {
+            return null;
+        }
+
+        var language = targetLanguage.Trim().ToLowerInvariant();
+        if (!TargetLanguageCodes.Contains(language))
+        {
+            throw new InvalidInputException("idioma deve ser pt, en ou es.");
+        }
+
+        return language;
     }
 
     /// <summary>Minúsculas e sem acentos: "Tradução" → "traducao".</summary>
-    public static string Normalize(string s)
+    public static string Normalize(string text)
     {
-        var sb = new StringBuilder(s.Length);
-        foreach (var c in s.Normalize(NormalizationForm.FormD))
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
-        return sb.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
+        var builder = new StringBuilder(text.Length);
+        foreach (var character in text.Normalize(NormalizationForm.FormD))
+        {
+            bool isAccentMark = CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark;
+            if (!isAccentMark)
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
     }
 }
 
@@ -65,5 +130,5 @@ public record SearchTerm(string Text, string? SourceLanguage, string? TargetLang
 
 /// <summary>Contagem por status para o cabeçalho da lista. Chaves = nomes de status da API.</summary>
 public record TranslationSummary(
-    [property: System.Text.Json.Serialization.JsonPropertyName("total")] int Total,
-    [property: System.Text.Json.Serialization.JsonPropertyName("porSituacao")] Dictionary<string, int> ByStatus);
+    [property: JsonPropertyName("total")] int Total,
+    [property: JsonPropertyName("porSituacao")] Dictionary<string, int> ByStatus);

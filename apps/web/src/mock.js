@@ -76,6 +76,13 @@ export async function obter(id) {
 }
 export async function pausar(id) { await espera(); const t = achar(id); t.status = 'Pausado'; return publico(t) }
 export async function retomar(id) { await espera(); const t = achar(id); t.status = 'NaFila'; t.erro = null; return publico(t) }
+export async function iniciar(id) {
+  await espera()
+  for (const t of itens) if (t.status === 'Traduzindo') t.status = 'Pausado'
+  const t = achar(id)
+  t.status = 'Traduzindo'
+  return publico(t)
+}
 export async function excluir(id) { await espera(); itens = itens.filter(t => t.id !== id); return null }
 export const pdfUrl = () => '#'
 

@@ -6,32 +6,57 @@ namespace PdfTranslator.Api.Workers;
 /// Processa uma tradução por vez (o LM Studio só aguenta bem uma). Só orquestra escopo, espera e log;
 /// o trabalho em si está no TranslationProcessor.
 /// </summary>
-public class TranslationWorker(IServiceScopeFactory scopes, ILogger<TranslationWorker> log) : BackgroundService
+public class TranslationWorker(IServiceScopeFactory scopeFactory, ILogger<TranslationWorker> logger) : BackgroundService
 {
+    static readonly TimeSpan EmptyQueueDelay = TimeSpan.FromSeconds(3);
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         // Se a API caiu no meio de uma tradução, ela volta para a fila e continua de onde parou.
-        using (var scope = scopes.CreateScope())
-            await scope.ServiceProvider.GetRequiredService<TranslationProcessor>().RequeueInterruptedAsync(ct);
+        using (var startupScope = scopeFactory.CreateScope())
+        {
+            var startupProcessor = startupScope.ServiceProvider.GetRequiredService<TranslationProcessor>();
+            await startupProcessor.RequeueInterruptedAsync(ct);
+        }
 
         while (!ct.IsCancellationRequested)
         {
-            using var scope = scopes.CreateScope();
+            using var scope = scopeFactory.CreateScope();
             var processor = scope.ServiceProvider.GetRequiredService<TranslationProcessor>();
-            var id = await processor.StartNextInQueueAsync(ct);
-            if (id == null) { await Task.Delay(3000, ct); continue; }
 
-            try
+            var translationId = await processor.StartNextInQueueAsync(ct);
+            if (translationId == null)
             {
-                if (await processor.TranslateAsync(id.Value, ct)) log.LogInformation("Tradução {Id} concluída", id);
+                await Task.Delay(EmptyQueueDelay, ct);
+                continue;
             }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { } // desligando: retoma no próximo start
-            catch (Exception e)
+
+            await ProcessAsync(processor, translationId.Value, ct);
+        }
+    }
+
+    async Task ProcessAsync(TranslationProcessor processor, Guid translationId, CancellationToken ct)
+    {
+        try
+        {
+            bool completed = await processor.TranslateAsync(translationId, ct);
+            if (completed)
             {
-                log.LogError(e, "Tradução {Id} falhou", id);
-                using var freshScope = scopes.CreateScope();
-                await freshScope.ServiceProvider.GetRequiredService<TranslationProcessor>().RecordFailureAsync(id.Value, e.Message, ct);
+                logger.LogInformation("Tradução {Id} concluída", translationId);
             }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Desligando: retoma no próximo start.
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Tradução {Id} falhou", translationId);
+
+            // Escopo novo: o contexto de quem falhou pode ter ficado inconsistente.
+            using var failureScope = scopeFactory.CreateScope();
+            var failureProcessor = failureScope.ServiceProvider.GetRequiredService<TranslationProcessor>();
+            await failureProcessor.RecordFailureAsync(translationId, exception.Message, ct);
         }
     }
 }

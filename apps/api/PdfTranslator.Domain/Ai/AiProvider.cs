@@ -12,7 +12,7 @@ public enum AiProvider
 public static class AiProviders
 {
     /// <summary>URL usada quando a conexão não informa uma. Null = a URL é obrigatória.</summary>
-    public static string? DefaultBaseUrl(AiProvider p) => p switch
+    public static string? DefaultBaseUrl(AiProvider provider) => provider switch
     {
         AiProvider.OpenAi => "https://api.openai.com",
         AiProvider.Anthropic => "https://api.anthropic.com",
@@ -21,5 +21,6 @@ public static class AiProviders
     };
 
     /// <summary>Provedores na nuvem exigem chave; os locais/compatíveis normalmente não.</summary>
-    public static bool RequiresApiKey(AiProvider p) => p is AiProvider.OpenAi or AiProvider.Anthropic;
+    public static bool RequiresApiKey(AiProvider provider) =>
+        provider is AiProvider.OpenAi or AiProvider.Anthropic;
 }

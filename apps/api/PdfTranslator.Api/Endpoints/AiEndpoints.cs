@@ -8,37 +8,70 @@ public static class AiEndpoints
     public static void MapAi(this IEndpointRouteBuilder app)
     {
         var ai = app.MapGroup("/ai");
-
         ai.MapGet("/providers", () => AiSettingsService.Providers());
 
         var connections = ai.MapGroup("/connections");
-        connections.MapGet("/", (AiSettingsService s, CancellationToken ct) => s.ListConnectionsAsync(ct));
-        connections.MapPost("/", async (SaveAiConnectionRequest r, AiSettingsService s, CancellationToken ct) =>
-        {
-            var c = await s.CreateConnectionAsync(r, ct);
-            return Results.Created($"/ai/connections/{c.Id}", c);
-        });
-        connections.MapPut("/{id:guid}", (Guid id, SaveAiConnectionRequest r, AiSettingsService s, CancellationToken ct) => s.UpdateConnectionAsync(id, r, ct));
-        connections.MapDelete("/{id:guid}", async (Guid id, AiSettingsService s, CancellationToken ct) =>
-        {
-            await s.DeleteConnectionAsync(id, ct);
-            return Results.NoContent();
-        });
+        connections.MapGet("/", ListConnections);
+        connections.MapPost("/", CreateConnection);
+        connections.MapPut("/{id:guid}", UpdateConnection);
+        connections.MapDelete("/{id:guid}", DeleteConnection);
 
         var models = ai.MapGroup("/models");
-        models.MapGet("/", (AiSettingsService s, CancellationToken ct) => s.ListModelsAsync(ct));
-        models.MapPost("/", async (SaveAiModelRequest r, AiSettingsService s, CancellationToken ct) =>
-        {
-            var m = await s.CreateModelAsync(r, ct);
-            return Results.Created($"/ai/models/{m.Id}", m);
-        });
-        models.MapPut("/{id:guid}", (Guid id, SaveAiModelRequest r, AiSettingsService s, CancellationToken ct) => s.UpdateModelAsync(id, r, ct));
-        models.MapPost("/{id:guid}/default", (Guid id, AiSettingsService s, CancellationToken ct) => s.SetDefaultModelAsync(id, ct));
-        models.MapPost("/{id:guid}/test", (Guid id, AiSettingsService s, CancellationToken ct) => s.TestModelAsync(id, ct));
-        models.MapDelete("/{id:guid}", async (Guid id, AiSettingsService s, CancellationToken ct) =>
-        {
-            await s.DeleteModelAsync(id, ct);
-            return Results.NoContent();
-        });
+        models.MapGet("/", ListModels);
+        models.MapPost("/", CreateModel);
+        models.MapPut("/{id:guid}", UpdateModel);
+        models.MapPost("/{id:guid}/default", SetDefaultModel);
+        models.MapPost("/{id:guid}/test", TestModel);
+        models.MapDelete("/{id:guid}", DeleteModel);
+    }
+
+    // ---- Conexões
+
+    static Task<List<AiConnectionDto>> ListConnections(AiSettingsService service, CancellationToken ct) =>
+        service.ListConnectionsAsync(ct);
+
+    static async Task<IResult> CreateConnection(SaveAiConnectionRequest request, AiSettingsService service, CancellationToken ct)
+    {
+        var connection = await service.CreateConnectionAsync(request, ct);
+        return Results.Created($"/ai/connections/{connection.Id}", connection);
+    }
+
+    static Task<AiConnectionDto> UpdateConnection(
+        Guid id,
+        SaveAiConnectionRequest request,
+        AiSettingsService service,
+        CancellationToken ct) =>
+        service.UpdateConnectionAsync(id, request, ct);
+
+    static async Task<IResult> DeleteConnection(Guid id, AiSettingsService service, CancellationToken ct)
+    {
+        await service.DeleteConnectionAsync(id, ct);
+        return Results.NoContent();
+    }
+
+    // ---- Modelos
+
+    static Task<List<AiModelDto>> ListModels(AiSettingsService service, CancellationToken ct) =>
+        service.ListModelsAsync(ct);
+
+    static async Task<IResult> CreateModel(SaveAiModelRequest request, AiSettingsService service, CancellationToken ct)
+    {
+        var model = await service.CreateModelAsync(request, ct);
+        return Results.Created($"/ai/models/{model.Id}", model);
+    }
+
+    static Task<AiModelDto> UpdateModel(Guid id, SaveAiModelRequest request, AiSettingsService service, CancellationToken ct) =>
+        service.UpdateModelAsync(id, request, ct);
+
+    static Task<AiModelDto> SetDefaultModel(Guid id, AiSettingsService service, CancellationToken ct) =>
+        service.SetDefaultModelAsync(id, ct);
+
+    static Task<AiModelTestResult> TestModel(Guid id, AiSettingsService service, CancellationToken ct) =>
+        service.TestModelAsync(id, ct);
+
+    static async Task<IResult> DeleteModel(Guid id, AiSettingsService service, CancellationToken ct)
+    {
+        await service.DeleteModelAsync(id, ct);
+        return Results.NoContent();
     }
 }

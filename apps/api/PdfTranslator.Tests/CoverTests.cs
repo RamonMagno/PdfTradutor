@@ -1,5 +1,6 @@
-using QuestPDF.Fluent;
 using PdfTranslator.Infrastructure.Storage;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
 using SkiaSharp;
 
 namespace PdfTranslator.Tests;
@@ -11,26 +12,50 @@ public class CoverTests
     public async Task OpenCover_RendersFirstPageOnceAndCachesIt()
     {
         QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
-        var pdf = Document.Create(d => d.Page(p => { p.Size(QuestPDF.Helpers.PageSizes.A4); p.Margin(50); p.Content().Text("Capa"); })).GeneratePdf();
+        var pdf = Document.Create(document => document.Page(page =>
+        {
+            page.Size(PageSizes.A4);
+            page.Margin(50);
+            page.Content().Text("Capa");
+        })).GeneratePdf();
+
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
         var files = new DiskTranslationFiles(root);
-        var id = Guid.NewGuid();
+        var translationId = Guid.NewGuid();
         try
         {
-            await files.SaveOriginalAsync(id, new MemoryStream(pdf), CancellationToken.None);
+            await files.SaveOriginalAsync(translationId, new MemoryStream(pdf), CancellationToken.None);
 
-            byte[] first;
-            using (var s = files.OpenCover(id)) { using var m = new MemoryStream(); s.CopyTo(m); first = m.ToArray(); }
-            using var img = SKBitmap.Decode(first);
-            Assert.True(first[0] == 0xFF && first[1] == 0xD8, "deve ser JPEG");
-            Assert.Equal(480, img.Width);
-            Assert.InRange(img.Height, 670, 690); // A4 mantém a proporção (~1,41)
+            var jpeg = ReadAll(files.OpenCover(translationId));
+            using var image = SKBitmap.Decode(jpeg);
+            Assert.True(jpeg[0] == 0xFF && jpeg[1] == 0xD8, "deve ser JPEG");
+            Assert.Equal(480, image.Width);
+            Assert.InRange(image.Height, 670, 690); // A4 mantém a proporção (~1,41)
 
-            var cached = Path.Combine(root, id.ToString(), "capa.jpg");
-            var written = File.GetLastWriteTimeUtc(cached);
-            using (files.OpenCover(id)) { }
-            Assert.Equal(written, File.GetLastWriteTimeUtc(cached)); // a segunda chamada não gera de novo
+            var cachedPath = Path.Combine(root, translationId.ToString(), "capa.jpg");
+            var firstWriteTime = File.GetLastWriteTimeUtc(cachedPath);
+            using (files.OpenCover(translationId))
+            {
+            }
+
+            Assert.Equal(firstWriteTime, File.GetLastWriteTimeUtc(cachedPath)); // a segunda chamada não gera de novo
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    static byte[] ReadAll(Stream stream)
+    {
+        using (stream)
+        {
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            return buffer.ToArray();
+        }
     }
 }

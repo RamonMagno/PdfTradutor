@@ -23,7 +23,7 @@ apps/
       Ai/                          AiSettingsService: conexões, modelos, modelo padrão, teste
     PdfTranslator.Infrastructure/  implementações técnicas
       Persistence/                 EF Core + Postgres; Migrations/
-      Pdf/                         PdfReader (PdfPig, guarda a posição de cada bloco; ordem de leitura por XY-cut; links internos/externos, bookmarks e marcadores vetoriais em .Links.cs; formatação inline **negrito**/*itálico*; tabelas com linhas; fórmulas e diagramas vetoriais recortados como imagem via PDFtoImage; OCR com tesseract em páginas escaneadas) e PdfWriter (QuestPDF, 1 página por página do original, proporção fiel de imagens/capa, rodapé/numeração condicional, links clicáveis, outlines incrementais e fonte com serifa/mono quando o original usa)
+      Pdf/                         PdfReader (PdfPig, guarda a posição de cada bloco; ordem de leitura por XY-cut; links internos/externos, bookmarks e marcadores vetoriais em .Links.cs; formatação inline **negrito**/*itálico*; tabelas com linhas; fórmulas e diagramas vetoriais recortados como imagem via PDFtoImage; OCR com tesseract em páginas escaneadas) e PdfWriter (QuestPDF, partial: layout em .cs, texto em .Text.cs, bookmarks em .Bookmarks.cs; 1 página por página do original, proporção fiel de imagens/capa, rodapé/numeração condicional, links clicáveis, outlines incrementais e fonte com serifa/mono quando o original usa)
       Ai/                          ClaudeClient (SDK Anthropic), OpenAiCompatibleClient, AiClientFactory, criptografia das chaves
       Storage/                     PDFs em disco (pasta Dados)
     PdfTranslator.Api/             host: endpoints HTTP, worker em segundo plano, Program.cs
@@ -87,12 +87,21 @@ mapeados explicitamente num lugar só:
 Mudar qualquer um deles exige uma migration ou atualizar o front (`apps/web/src/api.js`).
 O que é novo (rotas `/ai`, tabelas `AiConnections` e `AiModels`) já nasce em inglês.
 
+## Padrões de código
+
+As regras completas estão na seção "Padrões de código" do [`CLAUDE.md`](CLAUDE.md) e valem também nos testes. Em resumo:
+- chaves em todo `if`/`else`/`for`/`foreach`/`while`, com a instrução na linha de baixo (o `.editorconfig` avisa quando faltam);
+- nomes que dizem o que guardam (`translation`, `page`, `element`), nunca `s`, `p` ou `t`;
+- métodos longos divididos em etapas com nome, números mágicos em constantes, código repetido em um método só;
+- antes de entregar: build sem avisos, testes verdes e
+  `dotnet format style PdfTranslator.slnx --diagnostics IDE0011 --severity warn --verify-no-changes --exclude "apps/api/PdfTranslator.Infrastructure/Persistence/Migrations"` sem pendências.
+
 ## Como adicionar um recurso
 
 Exemplo: "cancelar tradução".
 1. **Domain**: método `Cancel()` em `Translation` (e o status novo em `TranslationStatus` + `StatusNames`). A regra fica aqui.
 2. **Application**: `CancelAsync` em `TranslationService`, que carrega, chama o domínio e salva.
-3. **Api**: uma linha em `Endpoints/TranslationEndpoints.cs`.
+3. **Api**: a rota em `Endpoints/TranslationEndpoints.cs`, apontando para um método estático com nome próprio.
 4. **Tests**: um teste em `TranslationTests`.
 5. **Banco** (se mudou entidade): gere uma migration (comando abaixo).
 

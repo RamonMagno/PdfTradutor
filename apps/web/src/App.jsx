@@ -405,7 +405,8 @@ function Livro({ t, onAtualizado, onExcluido }) {
         {t.status === 'Erro' && t.erro && <span className="motivo">{t.erro}</span>}
         {erro && <span className="motivo" role="alert">{erro}</span>}
         <div className="acoes">
-          {ATIVOS.includes(t.status) && <Acao icone={ICONES.pausar} rotulo="Pausar" disabled={ocupado} onClick={() => acao(api.pausar)} />}
+          {t.status === 'Traduzindo' && <Acao icone={ICONES.pausar} rotulo="Pausar" disabled={ocupado} onClick={() => acao(api.pausar)} />}
+          {t.status === 'NaFila' && <Acao icone={ICONES.retomar} rotulo="Iniciar agora" title="Pausa a tradução em andamento e começa esta" disabled={ocupado} onClick={() => acao(api.iniciar)} />}
           {['Pausado', 'Erro'].includes(t.status) && <Acao icone={ICONES.retomar} rotulo="Retomar" disabled={ocupado} onClick={() => acao(api.retomar)} />}
           {(concluido || t.paginasTraduzidas > 0) && (
             <Acao as="a" className={concluido ? 'primario' : ''} icone={ICONES.baixar} rotulo={concluido ? 'Baixar PDF' : 'Baixar prévia'} href={api.pdfUrl(t.id)} download />

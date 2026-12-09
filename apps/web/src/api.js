@@ -33,6 +33,7 @@ export let resumo = ({ busca, idioma } = {}) => req(`/traducoes/resumo?${consult
 export let obter = id => req(`/traducoes/${id}`)
 export let pausar = id => req(`/traducoes/${id}/pausar`, { method: 'POST' })
 export let retomar = id => req(`/traducoes/${id}/retomar`, { method: 'POST' })
+export let iniciar = id => req(`/traducoes/${id}/iniciar`, { method: 'POST' })
 export let excluir = id => req(`/traducoes/${id}`, { method: 'DELETE' })
 export let pdfUrl = id => `/traducoes/${id}/pdf`
 export let capaUrl = id => `/traducoes/${id}/capa`
@@ -45,7 +46,7 @@ export let enviar = function (arquivo, idioma) {
 
 // Modo de teste (só em `npm run dev`): /?mock troca as rotas de pedidos por dados falsos em memória (src/mock.js).
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('mock'))
-  ({ listar, resumo, obter, pausar, retomar, excluir, pdfUrl, capaUrl, enviar } = await import('./mock.js'))
+  ({ listar, resumo, obter, pausar, retomar, iniciar, excluir, pdfUrl, capaUrl, enviar } = await import('./mock.js'))
 
 // Provedores de IA (/ai)
 export const provedores = () => req('/ai/providers')
