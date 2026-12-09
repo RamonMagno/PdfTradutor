@@ -1,0 +1,9 @@
+root = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+
+# Toda estrutura condicional e laço usa chaves, mesmo com uma linha só.
+csharp_prefer_braces = true:warning
+dotnet_diagnostic.IDE0011.severity = warning

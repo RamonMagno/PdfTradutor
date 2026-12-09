@@ -14,8 +14,11 @@ public interface ITranslationRepository
     /// <summary>Quantas traduções passam no filtro, por status.</summary>
     Task<Dictionary<TranslationStatus, int>> CountByStatusAsync(TranslationFilter filter, CancellationToken ct = default);
 
-    /// <summary>A mais antiga com status Queued.</summary>
+    /// <summary>A próxima com status Queued: primeiro a priorizada mais recentemente, depois a mais antiga.</summary>
     Task<Translation?> NextInQueueAsync(CancellationToken ct = default);
+
+    /// <summary>Ids das traduções em andamento (normalmente uma só).</summary>
+    Task<List<Guid>> TranslatingIdsAsync(CancellationToken ct = default);
 
     /// <summary>Traduções que ficaram em Translating (a API caiu no meio) voltam para Queued.</summary>
     Task RequeueInterruptedAsync(CancellationToken ct = default);

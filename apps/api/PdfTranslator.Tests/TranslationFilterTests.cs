@@ -10,26 +10,29 @@ public class TranslationFilterTests
     [Fact]
     public void Parse_SplitsWordsIgnoringCaseAccentsAndSeparators()
     {
-        var f = TranslationFilter.Parse("  Tradução System-Design_interview.PDF  system ", null, null);
-        Assert.Equal(["traducao", "system", "design", "interview", "pdf"], f.Terms.Select(t => t.Text));
-        Assert.All(f.Terms, t => Assert.Null(t.TargetLanguage));
+        var filter = TranslationFilter.Parse("  Tradução System-Design_interview.PDF  system ", null, null);
+
+        Assert.Equal(["traducao", "system", "design", "interview", "pdf"], filter.Terms.Select(term => term.Text));
+        Assert.All(filter.Terms, term => Assert.Null(term.TargetLanguage));
     }
 
     [Fact]
     public void Parse_RecognizesLanguageWords()
     {
-        var f = TranslationFilter.Parse("Inglês pt", null, null);
-        Assert.Equal(new SearchTerm("ingles", "English", "en"), f.Terms[0]);
-        Assert.Equal(new SearchTerm("pt", "Portuguese", "pt"), f.Terms[1]);
+        var filter = TranslationFilter.Parse("Inglês pt", null, null);
+
+        Assert.Equal(new SearchTerm("ingles", "English", "en"), filter.Terms[0]);
+        Assert.Equal(new SearchTerm("pt", "Portuguese", "pt"), filter.Terms[1]);
     }
 
     [Fact]
     public void Parse_StatusesAndTargetLanguage()
     {
-        var f = TranslationFilter.Parse(null, "NaFila, Traduzindo,NaFila", " PT ");
-        Assert.Equal([TranslationStatus.Queued, TranslationStatus.Translating], f.Statuses);
-        Assert.Equal("pt", f.TargetLanguage);
-        Assert.Empty(f.Terms);
+        var filter = TranslationFilter.Parse(null, "NaFila, Traduzindo,NaFila", " PT ");
+
+        Assert.Equal([TranslationStatus.Queued, TranslationStatus.Translating], filter.Statuses);
+        Assert.Equal("pt", filter.TargetLanguage);
+        Assert.Empty(filter.Terms);
 
         Assert.Throws<InvalidInputException>(() => TranslationFilter.Parse(null, "Feito", null));
         Assert.Throws<InvalidInputException>(() => TranslationFilter.Parse(null, null, "fr"));

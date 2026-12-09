@@ -18,8 +18,17 @@ public record TranslationDto(
     [property: JsonPropertyName("criadoEm")] DateTime CreatedAt,
     [property: JsonPropertyName("atualizadoEm")] DateTime UpdatedAt)
 {
-    public static TranslationDto From(Translation t) => new(t.Id, t.FileName, t.TargetLanguage, t.SourceLanguage, StatusNames.Of(t.Status),
-        t.TotalPages, t.TranslatedPages, t.Error, t.CreatedAt, t.UpdatedAt);
+    public static TranslationDto From(Translation translation) => new(
+        translation.Id,
+        translation.FileName,
+        translation.TargetLanguage,
+        translation.SourceLanguage,
+        StatusNames.Of(translation.Status),
+        translation.TotalPages,
+        translation.TranslatedPages,
+        translation.Error,
+        translation.CreatedAt,
+        translation.UpdatedAt);
 }
 
 public record TranslationPage(

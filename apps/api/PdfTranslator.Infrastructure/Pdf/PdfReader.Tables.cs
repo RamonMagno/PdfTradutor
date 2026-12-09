@@ -9,7 +9,9 @@ namespace PdfTranslator.Infrastructure.Pdf;
 // alinhamento do texto se aparecer com frequência.
 public partial class PdfReader
 {
-    const double RuleMaxThickness = 2, RuleMinLength = 10, Snap = 3;
+    const double RuleMaxThickness = 2;
+    const double RuleMinLength = 10;
+    const double Snap = 3; // distância abaixo da qual duas linhas/bordas contam como a mesma
 
     /// <summary>Grade de tabela: bordas X da esquerda para a direita e bordas Y de cima para baixo.</summary>
     internal record Grid(double[] Xs, double[] Ys)
@@ -17,102 +19,229 @@ public partial class PdfReader
         public Box Box => new(Ys[0], Ys[^1], Xs[0], Xs[^1]);
     }
 
-    static bool IsH(Box r) => r.Height <= RuleMaxThickness && r.Width >= RuleMinLength;
-    static bool IsV(Box r) => r.Width <= RuleMaxThickness && r.Height >= RuleMinLength;
+    static bool IsHorizontalRule(Box box) => box.Height <= RuleMaxThickness && box.Width >= RuleMinLength;
+
+    static bool IsVerticalRule(Box box) => box.Width <= RuleMaxThickness && box.Height >= RuleMinLength;
 
     // Traços (cada segmento de reta) e retângulos preenchidos, só os finos: horizontais e verticais.
     internal static List<Box> Rules(Page page)
     {
         var rules = new List<Box>();
-        foreach (var path in page.Paths.Where(p => !p.IsClipping))
-            foreach (var sp in path)
+        foreach (var path in page.Paths.Where(path => !path.IsClipping))
+        {
+            foreach (var subpath in path)
             {
-                if (path.IsFilled && sp.GetBoundingRectangle() is { } r) rules.Add(ToBox(r));
-                if (!path.IsStroked) continue;
-                var pts = new List<PdfPoint>();
-                foreach (var cmd in sp.Commands)
-                    if (cmd is PdfSubpath.Move m) pts.Add(m.Location);
-                    else if (cmd is PdfSubpath.Line l) { if (pts.Count == 0) pts.Add(l.From); pts.Add(l.To); }
-                if (sp.IsClosed() && pts.Count > 2) pts.Add(pts[0]);
-                double half = Math.Max(path.LineWidth, .5) / 2;
-                for (int k = 1; k < pts.Count; k++)
-                    rules.Add(new(Math.Max(pts[k - 1].Y, pts[k].Y) + half, Math.Min(pts[k - 1].Y, pts[k].Y) - half,
-                        Math.Min(pts[k - 1].X, pts[k].X) - half, Math.Max(pts[k - 1].X, pts[k].X) + half));
+                if (path.IsFilled && subpath.GetBoundingRectangle() is { } filledRectangle)
+                {
+                    rules.Add(ToBox(filledRectangle));
+                }
+
+                if (path.IsStroked)
+                {
+                    rules.AddRange(StrokeSegments(subpath, path.LineWidth));
+                }
             }
-        return [.. rules.Where(r => IsH(r) || IsV(r))];
+        }
+
+        return rules.Where(rule => IsHorizontalRule(rule) || IsVerticalRule(rule)).ToList();
     }
 
-    static Box ToBox(PdfRectangle r) => new(Math.Max(r.Top, r.Bottom), Math.Min(r.Top, r.Bottom), Math.Min(r.Left, r.Right), Math.Max(r.Left, r.Right));
+    /// <summary>Cada segmento de reta do traço, como caixa com a espessura da linha.</summary>
+    static IEnumerable<Box> StrokeSegments(PdfSubpath subpath, double lineWidth)
+    {
+        var points = new List<PdfPoint>();
+        foreach (var command in subpath.Commands)
+        {
+            if (command is PdfSubpath.Move move)
+            {
+                points.Add(move.Location);
+            }
+            else if (command is PdfSubpath.Line line)
+            {
+                if (points.Count == 0)
+                {
+                    points.Add(line.From);
+                }
+
+                points.Add(line.To);
+            }
+        }
+
+        if (subpath.IsClosed() && points.Count > 2)
+        {
+            points.Add(points[0]);
+        }
+
+        double halfWidth = Math.Max(lineWidth, .5) / 2;
+        for (int index = 1; index < points.Count; index++)
+        {
+            var start = points[index - 1];
+            var end = points[index];
+            yield return new Box(
+                Top: Math.Max(start.Y, end.Y) + halfWidth,
+                Bottom: Math.Min(start.Y, end.Y) - halfWidth,
+                Left: Math.Min(start.X, end.X) - halfWidth,
+                Right: Math.Max(start.X, end.X) + halfWidth);
+        }
+    }
+
+    static Box ToBox(PdfRectangle rectangle) => new(
+        Top: Math.Max(rectangle.Top, rectangle.Bottom),
+        Bottom: Math.Min(rectangle.Top, rectangle.Bottom),
+        Left: Math.Min(rectangle.Left, rectangle.Right),
+        Right: Math.Max(rectangle.Left, rectangle.Right));
 
     /// <summary>Linhas que se tocam formam um grupo; o grupo é tabela se tem 2+ linhas e 2+ colunas.</summary>
     internal static List<Grid> FindGrids(List<Box> rules)
     {
-        var parent = Enumerable.Range(0, rules.Count).ToArray();
-        int Find(int i) => parent[i] == i ? i : parent[i] = Find(parent[i]);
-        for (int i = 0; i < rules.Count; i++)
-            for (int j = i + 1; j < rules.Count; j++)
-                if (Touch(rules[i], rules[j])) parent[Find(i)] = Find(j);
-
         var grids = new List<Grid>();
-        foreach (var g in Enumerable.Range(0, rules.Count).GroupBy(Find).Select(g => g.Select(i => rules[i]).ToList()))
+        foreach (var group in GroupTouching(rules))
         {
-            var box = g.Aggregate((a, b) => a.Union(b));
-            var ys = Merge(g.Where(IsH).Select(r => (r.Top + r.Bottom) / 2).Append(box.Top).Append(box.Bottom)).Reverse().ToArray();
-            var xs = Merge(g.Where(IsV).Select(r => (r.Left + r.Right) / 2).Append(box.Left).Append(box.Right)).ToArray();
-            if (ys.Length >= 3 && xs.Length >= 3) grids.Add(new(xs, ys));
+            var groupBox = group.Aggregate((first, second) => first.Union(second));
+
+            var rowEdges = MergeClose(group
+                    .Where(IsHorizontalRule)
+                    .Select(rule => (rule.Top + rule.Bottom) / 2)
+                    .Append(groupBox.Top)
+                    .Append(groupBox.Bottom))
+                .Reverse()
+                .ToArray();
+
+            var columnEdges = MergeClose(group
+                    .Where(IsVerticalRule)
+                    .Select(rule => (rule.Left + rule.Right) / 2)
+                    .Append(groupBox.Left)
+                    .Append(groupBox.Right))
+                .ToArray();
+
+            if (rowEdges.Length >= 3 && columnEdges.Length >= 3)
+            {
+                grids.Add(new Grid(columnEdges, rowEdges));
+            }
         }
+
         return grids;
     }
 
-    static bool Touch(Box a, Box b) =>
-        a.Left - Snap <= b.Right && b.Left - Snap <= a.Right && a.Bottom - Snap <= b.Top && b.Bottom - Snap <= a.Top;
+    /// <summary>Agrupa as caixas que se tocam, direta ou indiretamente (union-find). Grupos na ordem da primeira caixa.</summary>
+    static List<List<Box>> GroupTouching(List<Box> boxes)
+    {
+        var parent = Enumerable.Range(0, boxes.Count).ToArray();
+
+        int FindRoot(int index)
+        {
+            if (parent[index] != index)
+            {
+                parent[index] = FindRoot(parent[index]);
+            }
+
+            return parent[index];
+        }
+
+        for (int first = 0; first < boxes.Count; first++)
+        {
+            for (int second = first + 1; second < boxes.Count; second++)
+            {
+                if (Touch(boxes[first], boxes[second]))
+                {
+                    parent[FindRoot(first)] = FindRoot(second);
+                }
+            }
+        }
+
+        return Enumerable.Range(0, boxes.Count)
+            .GroupBy(FindRoot)
+            .Select(group => group.Select(index => boxes[index]).ToList())
+            .ToList();
+    }
+
+    static bool Touch(Box first, Box second) =>
+        first.Left - Snap <= second.Right
+        && second.Left - Snap <= first.Right
+        && first.Bottom - Snap <= second.Top
+        && second.Bottom - Snap <= first.Top;
 
     // Ordena e junta valores a menos de Snap um do outro (linha dupla, traço com espessura).
-    static IEnumerable<double> Merge(IEnumerable<double> xs)
+    static IEnumerable<double> MergeClose(IEnumerable<double> values)
     {
-        double? last = null;
-        foreach (var x in xs.Order())
-            if (last == null || x - last > Snap) { last = x; yield return x; }
+        double? lastKept = null;
+        foreach (var value in values.Order())
+        {
+            if (lastKept == null || value - lastKept > Snap)
+            {
+                lastKept = value;
+                yield return value;
+            }
+        }
     }
 
-    internal static bool Inside(Box b, Word w)
+    internal static bool Inside(Box box, Word word)
     {
-        double cx = (w.BoundingBox.Left + w.BoundingBox.Right) / 2, cy = (w.BoundingBox.Top + w.BoundingBox.Bottom) / 2;
-        return cx > b.Left && cx < b.Right && cy > b.Bottom && cy < b.Top;
+        var (centerX, centerY) = Center(word.BoundingBox);
+        return centerX > box.Left && centerX < box.Right && centerY > box.Bottom && centerY < box.Top;
     }
+
+    static (double X, double Y) Center(PdfRectangle rectangle) =>
+        ((rectangle.Left + rectangle.Right) / 2, (rectangle.Top + rectangle.Bottom) / 2);
 
     /// <summary>
     /// Elemento Table: Text = células em ordem de linha, uma por linha de texto (vazias inclusive), Columns = larguras originais.
     /// </summary>
-    internal static Element TableElement(Grid g, List<Word> words)
+    internal static Element TableElement(Grid grid, List<Word> words)
     {
-        int rows = g.Ys.Length - 1, cols = g.Xs.Length - 1;
-        var cells = Enumerable.Range(0, rows * cols).Select(_ => new List<Word>()).ToArray();
-        foreach (var w in words)
+        int rowCount = grid.Ys.Length - 1;
+        int columnCount = grid.Xs.Length - 1;
+        var cells = Enumerable.Range(0, rowCount * columnCount).Select(_ => new List<Word>()).ToArray();
+
+        foreach (var word in words)
         {
-            double cx = (w.BoundingBox.Left + w.BoundingBox.Right) / 2, cy = (w.BoundingBox.Top + w.BoundingBox.Bottom) / 2;
-            int r = Math.Clamp(Array.FindIndex(g.Ys, 1, y => cy > y) - 1, 0, rows - 1);
-            int c = Math.Clamp(Array.FindIndex(g.Xs, 1, x => cx < x) - 1, 0, cols - 1);
-            cells[r * cols + c].Add(w);
+            var (centerX, centerY) = Center(word.BoundingBox);
+            int row = Math.Clamp(Array.FindIndex(grid.Ys, 1, edgeY => centerY > edgeY) - 1, 0, rowCount - 1);
+            int column = Math.Clamp(Array.FindIndex(grid.Xs, 1, edgeX => centerX < edgeX) - 1, 0, columnCount - 1);
+            cells[row * columnCount + column].Add(word);
         }
-        var letters = words.SelectMany(w => w.Letters).ToList();
-        var head = cells.Take(cols).SelectMany(c => c).SelectMany(w => w.Letters).ToList();
-        return new(ElementType.Table, string.Join("\n", cells.Select(CellText)), null, 0, Alignment.Left, g.Box,
-            R(letters.Average(l => l.PointSize)), [.. g.Xs.Zip(g.Xs.Skip(1), (a, b) => b - a)],
-            head.Count > 0 && head.Count(l => BoldFont.IsMatch(l.FontName ?? "")) * 2 > head.Count);
+
+        var allLetters = words.SelectMany(word => word.Letters).ToList();
+        var headerLetters = cells.Take(columnCount).SelectMany(cell => cell).SelectMany(word => word.Letters).ToList();
+        bool headerIsBold = headerLetters.Count > 0
+            && IsMajority(headerLetters.Count(letter => BoldFont.IsMatch(letter.FontName ?? "")), headerLetters.Count);
+        var columnWidths = grid.Xs.Zip(grid.Xs.Skip(1), (left, right) => right - left).ToArray();
+
+        return new Element(
+            ElementType.Table,
+            string.Join("\n", cells.Select(CellText)),
+            Alignment: Alignment.Left,
+            Box: grid.Box,
+            FontSize: RoundToHalf(allLetters.Average(letter => letter.PointSize)),
+            Columns: columnWidths,
+            HeaderRow: headerIsBold);
     }
 
     // Palavras da célula em linhas (topo → base, esquerda → direita), juntas como um parágrafo. Uma palavra está na linha se o
     // seu centro cai na altura da primeira palavra da linha (travessão e vírgula são baixos e têm o topo bem mais embaixo).
-    static string CellText(List<Word> ws)
+    static string CellText(List<Word> cellWords)
     {
         var lines = new List<List<Word>>();
-        foreach (var w in ws.Where(w => !string.IsNullOrWhiteSpace(w.Text)).OrderByDescending(w => w.BoundingBox.Top))
+        var visibleWords = cellWords
+            .Where(word => !string.IsNullOrWhiteSpace(word.Text))
+            .OrderByDescending(word => word.BoundingBox.Top);
+
+        foreach (var word in visibleWords)
         {
-            double cy = (w.BoundingBox.Top + w.BoundingBox.Bottom) / 2;
-            if (lines.Count > 0 && cy <= lines[^1][0].BoundingBox.Top && cy >= lines[^1][0].BoundingBox.Bottom) lines[^1].Add(w);
-            else lines.Add([w]);
+            double centerY = Center(word.BoundingBox).Y;
+            var lineStart = lines.Count > 0 ? lines[^1][0].BoundingBox : (PdfRectangle?)null;
+            bool isOnCurrentLine = lineStart is { } start && centerY <= start.Top && centerY >= start.Bottom;
+
+            if (isOnCurrentLine)
+            {
+                lines[^1].Add(word);
+            }
+            else
+            {
+                lines.Add([word]);
+            }
         }
-        return JoinLines(lines.Select(l => string.Join(" ", l.OrderBy(w => w.BoundingBox.Left).Select(w => w.Text))));
+
+        return JoinLines(lines.Select(line => string.Join(" ", line.OrderBy(word => word.BoundingBox.Left).Select(word => word.Text))));
     }
 }

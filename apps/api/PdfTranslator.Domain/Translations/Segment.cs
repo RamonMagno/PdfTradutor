@@ -18,11 +18,21 @@ public class Segment
 
     private Segment() { } // EF
 
-    public Segment(Guid translationId, int page, int index, string text, string source) =>
-        (TranslationId, Page, Index, Text, SourceHash) = (translationId, page, index, text, Hash(source));
+    public Segment(Guid translationId, int page, int index, string text, string source)
+    {
+        TranslationId = translationId;
+        Page = page;
+        Index = index;
+        Text = text;
+        SourceHash = Hash(source);
+    }
 
     /// <summary>O trecho salvo é a tradução deste texto original?</summary>
     public bool Matches(string source) => SourceHash == null || SourceHash == Hash(source);
 
-    public static string Hash(string source) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source)))[..16];
+    public static string Hash(string source)
+    {
+        byte[] hashBytes = SHA256.HashData(Encoding.UTF8.GetBytes(source));
+        return Convert.ToHexString(hashBytes)[..16];
+    }
 }

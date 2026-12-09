@@ -25,7 +25,11 @@ public class AiModel
 
     public void Update(string name, string modelId)
     {
-        if (string.IsNullOrWhiteSpace(modelId)) throw new DomainException("Informe o identificador do modelo no provedor.");
+        if (string.IsNullOrWhiteSpace(modelId))
+        {
+            throw new DomainException("Informe o identificador do modelo no provedor.");
+        }
+
         ModelId = modelId.Trim();
         Name = string.IsNullOrWhiteSpace(name) ? ModelId : name.Trim();
     }

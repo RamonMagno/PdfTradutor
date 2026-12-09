@@ -12,44 +12,59 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AiConnection> AiConnections => Set<AiConnection>();
     public DbSet<AiModel> AiModels => Set<AiModel>();
 
-    protected override void OnModelCreating(ModelBuilder b)
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        b.HasPostgresExtension("unaccent"); // busca sem acento na listagem (TranslationRepository.Filtered)
+        modelBuilder.HasPostgresExtension("unaccent"); // busca sem acento na listagem (TranslationRepository.Filtered)
+
         // Tabelas de tradução mantêm os nomes em português da versão original: não renomear sem migrar os dados.
-        b.Entity<Translation>(e =>
+        modelBuilder.Entity<Translation>(entity =>
         {
-            e.ToTable("Traducoes");
-            e.Property(t => t.FileName).HasColumnName("Arquivo");
-            e.Property(t => t.TargetLanguage).HasColumnName("IdiomaDestino");
-            e.Property(t => t.SourceLanguage).HasColumnName("IdiomaOrigem");
-            e.Property(t => t.Status).HasConversion(s => StatusNames.Of(s), s => StatusNames.Parse(s));
-            e.Property(t => t.TotalPages).HasColumnName("TotalPaginas");
-            e.Property(t => t.TranslatedPages).HasColumnName("PaginasTraduzidas");
-            e.Property(t => t.Error).HasColumnName("Erro");
-            e.Property(t => t.CreatedAt).HasColumnName("CriadoEm");
-            e.Property(t => t.UpdatedAt).HasColumnName("AtualizadoEm");
+            entity.ToTable("Traducoes");
+            entity.Property(translation => translation.FileName).HasColumnName("Arquivo");
+            entity.Property(translation => translation.TargetLanguage).HasColumnName("IdiomaDestino");
+            entity.Property(translation => translation.SourceLanguage).HasColumnName("IdiomaOrigem");
+            entity.Property(translation => translation.Status).HasConversion(
+                status => StatusNames.Of(status),
+                name => StatusNames.Parse(name));
+            entity.Property(translation => translation.TotalPages).HasColumnName("TotalPaginas");
+            entity.Property(translation => translation.TranslatedPages).HasColumnName("PaginasTraduzidas");
+            entity.Property(translation => translation.Error).HasColumnName("Erro");
+            entity.Property(translation => translation.CreatedAt).HasColumnName("CriadoEm");
+            entity.Property(translation => translation.UpdatedAt).HasColumnName("AtualizadoEm");
+            entity.Property(translation => translation.PrioritizedAt).HasColumnName("PriorizadoEm");
+
             // Concorrência otimista pela coluna de sistema xmin do Postgres: API (pausar) e worker (progresso) gravam a mesma linha.
-            e.Property<uint>("xmin").IsRowVersion();
+            entity.Property<uint>("xmin").IsRowVersion();
         });
-        b.Entity<Segment>(e =>
+
+        modelBuilder.Entity<Segment>(entity =>
         {
-            e.ToTable("Trechos");
-            e.Property(s => s.TranslationId).HasColumnName("TraducaoId");
-            e.Property(s => s.Page).HasColumnName("Pagina");
-            e.Property(s => s.Index).HasColumnName("Indice");
-            e.Property(s => s.Text).HasColumnName("Texto");
-            e.Property(s => s.SourceHash).HasColumnName("HashOriginal");
-            e.HasKey(s => new { s.TranslationId, s.Page, s.Index }).HasName("PK_Trechos");
-            e.HasOne<Translation>().WithMany().HasForeignKey(s => s.TranslationId).OnDelete(DeleteBehavior.Cascade)
+            entity.ToTable("Trechos");
+            entity.Property(segment => segment.TranslationId).HasColumnName("TraducaoId");
+            entity.Property(segment => segment.Page).HasColumnName("Pagina");
+            entity.Property(segment => segment.Index).HasColumnName("Indice");
+            entity.Property(segment => segment.Text).HasColumnName("Texto");
+            entity.Property(segment => segment.SourceHash).HasColumnName("HashOriginal");
+            entity.HasKey(segment => new { segment.TranslationId, segment.Page, segment.Index }).HasName("PK_Trechos");
+            entity.HasOne<Translation>()
+                .WithMany()
+                .HasForeignKey(segment => segment.TranslationId)
+                .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("FK_Trechos_Traducoes_TraducaoId");
         });
 
-        b.Entity<AiConnection>(e =>
+        modelBuilder.Entity<AiConnection>(entity =>
         {
-            e.Property(c => c.Provider).HasConversion<string>();
-            e.Ignore(c => c.EffectiveBaseUrl);
+            entity.Property(connection => connection.Provider).HasConversion<string>();
+            entity.Ignore(connection => connection.EffectiveBaseUrl);
         });
-        b.Entity<AiModel>(e =>
-            e.HasOne<AiConnection>().WithMany().HasForeignKey(m => m.ConnectionId).OnDelete(DeleteBehavior.Cascade));
+
+        modelBuilder.Entity<AiModel>(entity =>
+        {
+            entity.HasOne<AiConnection>()
+                .WithMany()
+                .HasForeignKey(model => model.ConnectionId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }

@@ -6,16 +6,16 @@ namespace PdfTranslator.Domain.Translations;
 /// </summary>
 public static class StatusNames
 {
-    public static string Of(TranslationStatus s) => s switch
+    public static string Of(TranslationStatus status) => status switch
     {
         TranslationStatus.Queued => "NaFila",
         TranslationStatus.Translating => "Traduzindo",
         TranslationStatus.Paused => "Pausado",
         TranslationStatus.Completed => "Concluido",
         TranslationStatus.Failed => "Erro",
-        _ => throw new ArgumentOutOfRangeException(nameof(s)),
+        _ => throw new ArgumentOutOfRangeException(nameof(status)),
     };
 
-    public static TranslationStatus Parse(string code) =>
-        Enum.GetValues<TranslationStatus>().First(s => Of(s) == code);
+    public static TranslationStatus Parse(string name) =>
+        Enum.GetValues<TranslationStatus>().First(status => Of(status) == name);
 }

@@ -14,144 +14,261 @@ namespace PdfTranslator.Infrastructure.Pdf;
 // Extração de links (internos e externos), bookmarks (outline lateral), marcadores vetoriais e runs inline (negrito/itálico/link).
 public partial class PdfReader
 {
+    const double MinBulletSize = 1.5;
+    const double MaxBulletSize = 12;
+    const double MaxBulletAspectRatio = 2.5;
+    const double NearBlack = .08;
+
     internal record PageLink(Box Box, ElementLink Link);
 
     internal record StyledWord(string Text, bool Bold, bool Italic, ElementLink? Link);
 
     /// <summary>Extrai anotações de link da página (externos URI e internos GoTo/Dest), com cor e sublinhado do original.</summary>
-    internal static List<PageLink> ExtractLinks(PdfDocument pdf, Page page, List<Box> hRules)
+    internal static List<PageLink> ExtractLinks(PdfDocument pdf, Page page, List<Box> horizontalRules)
     {
-        var result = new List<PageLink>();
+        var links = new List<PageLink>();
         IReadOnlyList<Annotation> annotations;
-        try { annotations = [.. page.GetAnnotations()]; }
-        catch { return result; }
-
-        foreach (var a in annotations)
+        try
         {
-            if (a.Type != AnnotationType.Link) continue;
-            var box = ToBox(a.Rectangle);
-            if (box.Width < 1 || box.Height < 1) continue;
+            annotations = page.GetAnnotations().ToList();
+        }
+        catch
+        {
+            return links;
+        }
 
-            string? uri = null;
-            int? targetPage = null;
+        foreach (var annotation in annotations)
+        {
+            if (annotation.Type != AnnotationType.Link)
+            {
+                continue;
+            }
 
-            if (a.Action is UriAction ua && !string.IsNullOrWhiteSpace(ua.Uri))
-                uri = ua.Uri.Trim();
-            else if (a.Action is GoToAction gta && gta.Destination is { PageNumber: >= 1 } dest && dest.PageNumber <= pdf.NumberOfPages)
-                targetPage = dest.PageNumber;
-            else
-                ResolveDictionaryLink(pdf, a.AnnotationDictionary, out uri, out targetPage);
+            var linkBox = ToBox(annotation.Rectangle);
+            if (linkBox.Width < 1 || linkBox.Height < 1)
+            {
+                continue;
+            }
 
-            if (uri == null && targetPage == null) continue;
+            var (uri, targetPage) = ResolveLinkTarget(pdf, annotation);
+            if (uri == null && targetPage == null)
+            {
+                continue;
+            }
 
             // Estilo visual: cor das letras e linha horizontal de sublinhado abaixo do texto do link.
-            var letters = page.Letters.Where(l => !string.IsNullOrWhiteSpace(l.Value) && InsideBox(box, l.BoundingBox)).ToList();
+            var letters = page.Letters
+                .Where(letter => !string.IsNullOrWhiteSpace(letter.Value) && InsideBox(linkBox, letter.BoundingBox))
+                .ToList();
             string? color = DetectLinkColor(letters);
-            bool underline = DetectUnderline(box, letters, hRules);
+            bool underline = DetectUnderline(linkBox, letters, horizontalRules);
 
-            result.Add(new(box, new(uri, targetPage, color, underline)));
+            links.Add(new PageLink(linkBox, new ElementLink(uri, targetPage, color, underline)));
         }
-        return result;
+
+        return links;
     }
 
-    static void ResolveDictionaryLink(PdfDocument pdf, DictionaryToken? dict, out string? uri, out int? targetPage)
+    static (string? Uri, int? TargetPage) ResolveLinkTarget(PdfDocument pdf, Annotation annotation)
     {
-        uri = null;
-        targetPage = null;
-        if (dict == null) return;
-
-        // Fallback para /A << /S /URI /URI (...) >> quando o PdfPig não materializa UriAction.
-        if (dict.TryGet(NameToken.A, pdf.Structure.TokenScanner, out DictionaryToken? actionDict))
+        if (annotation.Action is UriAction uriAction && !string.IsNullOrWhiteSpace(uriAction.Uri))
         {
-            if (actionDict.TryGet(NameToken.Uri, pdf.Structure.TokenScanner, out StringToken? uriStr) && !string.IsNullOrWhiteSpace(uriStr.Data))
-                uri = uriStr.Data.Trim();
-            else if (actionDict.TryGet(NameToken.Uri, pdf.Structure.TokenScanner, out HexToken? uriHex) && !string.IsNullOrWhiteSpace(uriHex.Data))
-                uri = uriHex.Data.Trim();
+            return (uriAction.Uri.Trim(), null);
         }
+
+        if (annotation.Action is GoToAction goToAction
+            && goToAction.Destination is { PageNumber: >= 1 } destination
+            && destination.PageNumber <= pdf.NumberOfPages)
+        {
+            return (null, destination.PageNumber);
+        }
+
+        return (ResolveDictionaryUri(pdf, annotation.AnnotationDictionary), null);
     }
 
-    static bool InsideBox(Box b, PdfRectangle r)
+    /// <summary>Fallback para /A &lt;&lt; /S /URI /URI (...) &gt;&gt; quando o PdfPig não materializa UriAction.</summary>
+    static string? ResolveDictionaryUri(PdfDocument pdf, DictionaryToken? annotationDictionary)
     {
-        double cx = (r.Left + r.Right) / 2, cy = (r.Top + r.Bottom) / 2;
-        return cx >= b.Left - 1 && cx <= b.Right + 1 && cy >= b.Bottom - 1 && cy <= b.Top + 1;
+        if (annotationDictionary == null)
+        {
+            return null;
+        }
+
+        var scanner = pdf.Structure.TokenScanner;
+        if (!annotationDictionary.TryGet(NameToken.A, scanner, out DictionaryToken? actionDictionary))
+        {
+            return null;
+        }
+
+        if (actionDictionary.TryGet(NameToken.Uri, scanner, out StringToken? uriString) && !string.IsNullOrWhiteSpace(uriString.Data))
+        {
+            return uriString.Data.Trim();
+        }
+
+        if (actionDictionary.TryGet(NameToken.Uri, scanner, out HexToken? uriHex) && !string.IsNullOrWhiteSpace(uriHex.Data))
+        {
+            return uriHex.Data.Trim();
+        }
+
+        return null;
     }
 
+    static bool InsideBox(Box box, PdfRectangle rectangle)
+    {
+        var (centerX, centerY) = Center(rectangle);
+        return centerX >= box.Left - 1 && centerX <= box.Right + 1 && centerY >= box.Bottom - 1 && centerY <= box.Top + 1;
+    }
+
+    /// <summary>Cor mais comum das letras do link, em #RRGGBB. Null se forem todas pretas (cor padrão).</summary>
     static string? DetectLinkColor(List<Letter> letters)
     {
-        var counts = new Dictionary<string, int>();
-        foreach (var l in letters)
+        var countByColor = new Dictionary<string, int>();
+        foreach (var letter in letters)
         {
-            if (l.Color == null) continue;
-            var (r, g, b) = l.Color.ToRGBValues();
-            if (r < 0.08 && g < 0.08 && b < 0.08) continue; // preto padrão
-            var hex = $"#{(int)Math.Round(Math.Clamp(r, 0, 1) * 255):X2}{(int)Math.Round(Math.Clamp(g, 0, 1) * 255):X2}{(int)Math.Round(Math.Clamp(b, 0, 1) * 255):X2}";
-            counts[hex] = counts.GetValueOrDefault(hex) + 1;
+            if (letter.Color == null)
+            {
+                continue;
+            }
+
+            var (red, green, blue) = letter.Color.ToRGBValues();
+            if (red < NearBlack && green < NearBlack && blue < NearBlack)
+            {
+                continue;
+            }
+
+            var hex = $"#{ToHexComponent(red)}{ToHexComponent(green)}{ToHexComponent(blue)}";
+            countByColor[hex] = countByColor.GetValueOrDefault(hex) + 1;
         }
-        return counts.Count > 0 ? counts.MaxBy(kv => kv.Value).Key : null;
+
+        return countByColor.Count > 0 ? countByColor.MaxBy(entry => entry.Value).Key : null;
     }
 
-    static bool DetectUnderline(Box linkBox, List<Letter> letters, List<Box> hRules)
-    {
-        if (hRules.Count == 0) return false;
-        double left = letters.Count > 0 ? letters.Min(l => l.BoundingBox.Left) : linkBox.Left;
-        double right = letters.Count > 0 ? letters.Max(l => l.BoundingBox.Right) : linkBox.Right;
-        double baseline = letters.Count > 0 ? Mode(letters.Select(l => Math.Round(l.StartBaseLine.Y, 1)), linkBox.Bottom) : linkBox.Bottom;
-        double w = Math.Max(right - left, 1);
+    static string ToHexComponent(double value) => ((int)Math.Round(Math.Clamp(value, 0, 1) * 255)).ToString("X2");
 
-        foreach (var r in hRules)
+    /// <summary>Há uma linha horizontal logo abaixo da linha de base cobrindo 60%+ da largura do link?</summary>
+    static bool DetectUnderline(Box linkBox, List<Letter> letters, List<Box> horizontalRules)
+    {
+        if (horizontalRules.Count == 0)
         {
-            if (r.Top > baseline + 2.5 || r.Bottom < baseline - 6) continue;
-            double overlap = Math.Min(r.Right, right + 1) - Math.Max(r.Left, left - 1);
-            if (overlap >= w * 0.6) return true;
+            return false;
         }
+
+        bool hasLetters = letters.Count > 0;
+        double textLeft = hasLetters ? letters.Min(letter => letter.BoundingBox.Left) : linkBox.Left;
+        double textRight = hasLetters ? letters.Max(letter => letter.BoundingBox.Right) : linkBox.Right;
+        double baseline = hasLetters
+            ? MostFrequent(letters.Select(letter => Math.Round(letter.StartBaseLine.Y, 1)), linkBox.Bottom)
+            : linkBox.Bottom;
+        double textWidth = Math.Max(textRight - textLeft, 1);
+
+        foreach (var rule in horizontalRules)
+        {
+            bool isNearBaseline = rule.Top <= baseline + 2.5 && rule.Bottom >= baseline - 6;
+            if (!isNearBaseline)
+            {
+                continue;
+            }
+
+            double overlap = Math.Min(rule.Right, textRight + 1) - Math.Max(rule.Left, textLeft - 1);
+            if (overlap >= textWidth * 0.6)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
     /// <summary>Extrai a árvore de bookmarks (outline) do PDF original, mantendo apenas nós que apontam para páginas válidas.</summary>
     internal static List<DocumentBookmark> ExtractBookmarks(PdfDocument pdf)
     {
-        if (!pdf.TryGetBookmarks(out var bookmarks) || bookmarks == null) return [];
-        List<DocumentBookmark> Convert(IReadOnlyList<BookmarkNode> nodes)
+        if (!pdf.TryGetBookmarks(out var bookmarks) || bookmarks == null)
         {
-            var list = new List<DocumentBookmark>();
-            foreach (var n in nodes)
-            {
-                var children = Convert(n.Children);
-                if (n is DocumentBookmarkNode doc && doc.PageNumber >= 1 && doc.PageNumber <= pdf.NumberOfPages && !string.IsNullOrWhiteSpace(doc.Title))
-                    list.Add(new(doc.Title.Trim(), doc.PageNumber, children));
-                else if (children.Count > 0)
-                    list.AddRange(children);
-            }
-            return list;
+            return [];
         }
-        return Convert(bookmarks.Roots);
+
+        return ConvertBookmarks(bookmarks.Roots, pdf.NumberOfPages);
     }
+
+    /// <summary>Nó inválido (sem página ou sem título) some, mas os filhos dele sobem um nível.</summary>
+    static List<DocumentBookmark> ConvertBookmarks(IReadOnlyList<BookmarkNode> nodes, int pageCount)
+    {
+        var converted = new List<DocumentBookmark>();
+        foreach (var node in nodes)
+        {
+            var children = ConvertBookmarks(node.Children, pageCount);
+            if (node is DocumentBookmarkNode documentNode && IsValidBookmark(documentNode, pageCount))
+            {
+                converted.Add(new DocumentBookmark(documentNode.Title.Trim(), documentNode.PageNumber, children));
+            }
+            else if (children.Count > 0)
+            {
+                converted.AddRange(children);
+            }
+        }
+
+        return converted;
+    }
+
+    static bool IsValidBookmark(DocumentBookmarkNode node, int pageCount) =>
+        node.PageNumber >= 1 && node.PageNumber <= pageCount && !string.IsNullOrWhiteSpace(node.Title);
 
     /// <summary>Pequenas formas vetoriais (círculos/quadrados de 1,5–12pt) fora de tabelas e diagramas usadas como marcadores de lista.</summary>
     internal static List<Box> FindVectorBullets(Page page, List<Box> tables, List<Box> figures)
     {
         var bullets = new List<Box>();
-        foreach (var path in page.Paths.Where(p => !p.IsClipping))
-            foreach (var sp in path)
+        foreach (var path in page.Paths.Where(path => !path.IsClipping))
+        {
+            foreach (var subpath in path)
             {
-                if (sp.GetBoundingRectangle() is not { } r) continue;
-                var b = ToBox(r);
-                if (b.Width < 1.5 || b.Width > 12 || b.Height < 1.5 || b.Height > 12) continue;
-                if (Math.Max(b.Width, b.Height) > Math.Min(b.Width, b.Height) * 2.5) continue;
-                if (tables.Any(t => Touch(t, b)) || figures.Any(f => Touch(f, b))) continue;
-                bullets.Add(b);
+                if (subpath.GetBoundingRectangle() is not { } rectangle)
+                {
+                    continue;
+                }
+
+                var shape = ToBox(rectangle);
+                if (!HasBulletSize(shape))
+                {
+                    continue;
+                }
+
+                if (tables.Any(table => Touch(table, shape)) || figures.Any(figure => Touch(figure, shape)))
+                {
+                    continue;
+                }
+
+                bullets.Add(shape);
             }
+        }
+
         return bullets;
     }
 
-    static bool HasVectorBulletLeft(Ln l, List<Box> bullets)
+    static bool HasBulletSize(Box shape)
     {
-        foreach (var b in bullets)
+        bool sidesInRange = shape.Width >= MinBulletSize && shape.Width <= MaxBulletSize
+            && shape.Height >= MinBulletSize && shape.Height <= MaxBulletSize;
+        bool isRoughlySquare = Math.Max(shape.Width, shape.Height) <= Math.Min(shape.Width, shape.Height) * MaxBulletAspectRatio;
+        return sidesInRange && isRoughlySquare;
+    }
+
+    static bool HasVectorBulletLeft(PdfLine line, List<Box> bullets)
+    {
+        foreach (var bullet in bullets)
         {
-            if (b.Right > l.Left + 1 || l.Left - b.Right > l.Size * 3.5) continue;
-            double cy = (b.Top + b.Bottom) / 2;
-            if (cy >= l.Bottom - 2 && cy <= l.Top + 2) return true;
+            bool isJustLeftOfLine = bullet.Right <= line.Left + 1 && line.Left - bullet.Right <= line.Size * 3.5;
+            if (!isJustLeftOfLine)
+            {
+                continue;
+            }
+
+            double bulletCenterY = (bullet.Top + bullet.Bottom) / 2;
+            if (bulletCenterY >= line.Bottom - 2 && bulletCenterY <= line.Top + 2)
+            {
+                return true;
+            }
         }
+
         return false;
     }
 
@@ -160,65 +277,45 @@ public partial class PdfReader
     /// variação de estilo ou links inline dentro do bloco. Retorna HasMarkup = false quando todo o bloco tem estilo uniforme.
     /// </summary>
     internal static (string Text, bool HasMarkup, List<ElementLink>? InlineLinks) BuildFormattedText(
-        List<Ln> lines, bool blockBold, bool blockItalic, ElementLink? blockLink)
+        List<PdfLine> lines,
+        bool blockBold,
+        bool blockItalic,
+        ElementLink? blockLink)
     {
-        if (lines.All(l => l.Words == null || l.Words.Count == 0))
-            return (JoinLines(lines.Select(l => l.Text)), false, null);
+        bool NeedsInlineMarkup(StyledWord word) =>
+            (word.Bold && !blockBold) || (word.Italic && !blockItalic) || (word.Link != null && word.Link != blockLink);
 
-        // Verifica se alguma palavra realmente precisa de marcador inline (negrito/itálico além do bloco ou link inline).
-        bool hasMixed = false;
-        foreach (var l in lines)
-            foreach (var w in l.Words!)
-                if ((w.Bold && !blockBold) || (w.Italic && !blockItalic) || (w.Link != null && w.Link != blockLink))
-                {
-                    hasMixed = true;
-                    break;
-                }
-        if (!hasMixed) return (JoinLines(lines.Select(l => l.Text)), false, null);
-
-        // Agrupa palavras contíguas com mesmo estilo (atravessando quebras de linha e juntando palavras hifenizadas).
-        var runs = new List<(StringBuilder Text, bool Bold, bool Italic, ElementLink? Link)>();
-        for (int li = 0; li < lines.Count; li++)
+        bool hasMixedStyle = lines.Any(line => line.Words?.Any(NeedsInlineMarkup) == true);
+        if (!hasMixedStyle)
         {
-            var ws = lines[li].Words!;
-            for (int wi = 0; wi < ws.Count; wi++)
-            {
-                var w = ws[wi];
-                bool bold = w.Bold && !blockBold;
-                bool italic = w.Italic && !blockItalic;
-                var link = w.Link != blockLink ? w.Link : null;
-
-                bool joinHyphen = wi == 0 && li > 0 && runs.Count > 0 && runs[^1].Text.Length > 0 && runs[^1].Text[^1] == '-';
-                if (joinHyphen) runs[^1].Text.Length--;
-
-                if (runs.Count > 0 && runs[^1].Bold == bold && runs[^1].Italic == italic && runs[^1].Link == link)
-                {
-                    if (!joinHyphen && runs[^1].Text.Length > 0) runs[^1].Text.Append(' ');
-                    runs[^1].Text.Append(w.Text);
-                }
-                else
-                {
-                    if (runs.Count > 0 && !joinHyphen) runs[^1].Text.Append(' ');
-                    runs.Add((new StringBuilder(w.Text), bold, italic, link));
-                }
-            }
+            return (JoinLines(lines.Select(line => line.Text)), false, null);
         }
 
-        var sb = new StringBuilder();
+        var runs = GroupIntoStyleRuns(lines, blockBold, blockItalic, blockLink);
+
+        var builder = new StringBuilder();
         var inlineLinks = new List<ElementLink>();
         foreach (var run in runs)
         {
-            var raw = run.Text.ToString();
-            var trimmed = raw.Trim();
-            if (trimmed.Length == 0) { sb.Append(raw); continue; }
+            var rawText = run.Text.ToString();
+            var trimmedText = rawText.Trim();
+            if (trimmedText.Length == 0)
+            {
+                builder.Append(rawText);
+                continue;
+            }
 
-            var leading = raw[..raw.IndexOf(trimmed, StringComparison.Ordinal)];
-            var trailing = raw[(raw.IndexOf(trimmed, StringComparison.Ordinal) + trimmed.Length)..];
+            int trimmedStart = rawText.IndexOf(trimmedText, StringComparison.Ordinal);
+            var leadingSpace = rawText[..trimmedStart];
+            var trailingSpace = rawText[(trimmedStart + trimmedText.Length)..];
 
-            string formatted = trimmed;
-            if (run.Bold && run.Italic) formatted = $"***{formatted}***";
-            else if (run.Bold) formatted = $"**{formatted}**";
-            else if (run.Italic) formatted = $"*{formatted}*";
+            string formatted = (run.Bold, run.Italic) switch
+            {
+                (true, true) => $"***{trimmedText}***",
+                (true, false) => $"**{trimmedText}**",
+                (false, true) => $"*{trimmedText}*",
+                _ => trimmedText,
+            };
 
             if (run.Link != null)
             {
@@ -226,9 +323,61 @@ public partial class PdfReader
                 formatted = $"[{formatted}](lnk:{inlineLinks.Count})";
             }
 
-            sb.Append(leading).Append(formatted).Append(trailing);
+            builder.Append(leadingSpace).Append(formatted).Append(trailingSpace);
         }
 
-        return (sb.ToString().Trim(), true, inlineLinks.Count > 0 ? inlineLinks : null);
+        return (builder.ToString().Trim(), true, inlineLinks.Count > 0 ? inlineLinks : null);
+    }
+
+    record StyleRun(StringBuilder Text, bool Bold, bool Italic, ElementLink? Link);
+
+    /// <summary>Agrupa palavras contíguas com mesmo estilo (atravessando quebras de linha e juntando palavras hifenizadas).</summary>
+    static List<StyleRun> GroupIntoStyleRuns(List<PdfLine> lines, bool blockBold, bool blockItalic, ElementLink? blockLink)
+    {
+        var runs = new List<StyleRun>();
+        for (int lineIndex = 0; lineIndex < lines.Count; lineIndex++)
+        {
+            var words = lines[lineIndex].Words ?? [];
+            for (int wordIndex = 0; wordIndex < words.Count; wordIndex++)
+            {
+                var word = words[wordIndex];
+                bool bold = word.Bold && !blockBold;
+                bool italic = word.Italic && !blockItalic;
+                var link = word.Link != blockLink ? word.Link : null;
+                var lastRun = runs.Count > 0 ? runs[^1] : null;
+
+                bool joinsHyphenatedWord = wordIndex == 0
+                    && lineIndex > 0
+                    && lastRun != null
+                    && lastRun.Text.Length > 0
+                    && lastRun.Text[^1] == '-';
+                if (joinsHyphenatedWord)
+                {
+                    lastRun!.Text.Length--;
+                }
+
+                bool sameStyle = lastRun != null && lastRun.Bold == bold && lastRun.Italic == italic && lastRun.Link == link;
+                if (sameStyle)
+                {
+                    if (!joinsHyphenatedWord && lastRun!.Text.Length > 0)
+                    {
+                        lastRun.Text.Append(' ');
+                    }
+
+                    lastRun!.Text.Append(word.Text);
+                }
+                else
+                {
+                    if (lastRun != null && !joinsHyphenatedWord)
+                    {
+                        lastRun.Text.Append(' ');
+                    }
+
+                    runs.Add(new StyleRun(new StringBuilder(word.Text), bold, italic, link));
+                }
+            }
+        }
+
+        return runs;
     }
 }

@@ -4,7 +4,8 @@ namespace PdfTranslator.Domain.Translations;
 /// Pedido de tradução de um PDF. Toda mudança de status passa pelos métodos abaixo, que só permitem:
 ///   Start:    Queued → Translating           (o worker pegou o pedido)
 ///   Complete: Translating → Completed
-///   Pause:    Queued | Translating → Paused
+///   Pause:    Queued | Translating → Paused   (perde a prioridade)
+///   Prioritize: Queued → Queued, à frente da fila (o usuário pediu "Iniciar agora")
 ///   Resume:   Paused | Failed → Queued
 ///   Fail:     qualquer → Failed
 /// </summary>
@@ -21,11 +22,34 @@ public class Translation
     public DateTime CreatedAt { get; private set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; private set; } = DateTime.UtcNow;
 
+    /// <summary>Quando o usuário pediu para iniciar antes das outras; a fila atende primeiro o pedido mais recente.</summary>
+    public DateTime? PrioritizedAt { get; private set; }
+
     private Translation() { } // EF
 
-    public Translation(string fileName, string targetLanguage) => (FileName, TargetLanguage) = (fileName, targetLanguage);
+    public Translation(string fileName, string targetLanguage)
+    {
+        FileName = fileName;
+        TargetLanguage = targetLanguage;
+    }
 
-    public void Pause() => ChangeStatus(TranslationStatus.Paused, TranslationStatus.Queued, TranslationStatus.Translating);
+    public void Pause()
+    {
+        ChangeStatus(TranslationStatus.Paused, TranslationStatus.Queued, TranslationStatus.Translating);
+        PrioritizedAt = null;
+    }
+
+    public void Prioritize()
+    {
+        if (Status != TranslationStatus.Queued)
+        {
+            throw new DomainException("Só dá para iniciar agora uma tradução que está na fila.");
+        }
+
+        PrioritizedAt = DateTime.UtcNow;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     public void Resume() => ChangeStatus(TranslationStatus.Queued, TranslationStatus.Paused, TranslationStatus.Failed);
     public void Start() => ChangeStatus(TranslationStatus.Translating, TranslationStatus.Queued);
     public void Complete() => ChangeStatus(TranslationStatus.Completed, TranslationStatus.Translating);
@@ -51,11 +75,15 @@ public class Translation
         UpdatedAt = DateTime.UtcNow;
     }
 
-    void ChangeStatus(TranslationStatus to, params TranslationStatus[] allowedFrom)
+    void ChangeStatus(TranslationStatus newStatus, params TranslationStatus[] allowedFrom)
     {
         if (!allowedFrom.Contains(Status))
-            throw new DomainException($"Só é possível ir para {StatusNames.Of(to)} a partir de: {string.Join(", ", allowedFrom.Select(StatusNames.Of))}.");
-        Status = to;
+        {
+            string allowedNames = string.Join(", ", allowedFrom.Select(StatusNames.Of));
+            throw new DomainException($"Só é possível ir para {StatusNames.Of(newStatus)} a partir de: {allowedNames}.");
+        }
+
+        Status = newStatus;
         UpdatedAt = DateTime.UtcNow;
     }
 }
