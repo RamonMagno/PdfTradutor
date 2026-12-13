@@ -9,8 +9,9 @@ PdfTradutor (nome do produto e da pasta raiz) traduz livros em PDF com um modelo
 ## Comandos
 
 ```
-docker compose up --build                     # Postgres + Keycloak + API + front em http://localhost:8080
-                                              # Keycloak em http://localhost:8081 (console admin/admin, só dev)
+docker compose up --build                     # Postgres + Keycloak + API + front em http://localhost:8080 (única porta pública)
+                                              # console do Keycloak em http://localhost:8081/idp/admin (admin/admin, só dev, só nesta máquina)
+docker compose exec db psql -U tradutor -d tradutor   # o banco não publica porta: consultas só por aqui
 dotnet build PdfTranslator.slnx
 dotnet test                                   # todos os testes (xUnit)
 dotnet test --filter "FullyQualifiedName~TranslationTests"       # uma classe
@@ -27,7 +28,9 @@ cd apps/api && dotnet ef migrations add <Nome> -p PdfTranslator.Infrastructure -
 
 O estilo do C# está em "Padrões de código" abaixo. Não há outro lint configurado além do `.editorconfig`, nem `appsettings.json`: a configuração vem de variáveis de ambiente (`docker-compose.yml`): `ConnectionStrings__Db`, `Dados` (pasta dos PDFs e das chaves de criptografia), `LmStudio__Url` (legado: só é lida na primeira subida, quando ainda não há conexão de IA cadastrada, e vira a conexão "LM Studio" com o modelo `hy-mt3-7b` como padrão), `Auth__Authority` (URL do realm; sem ela a API não sobe), `Auth__ClientId`/`Auth__ClientSecret` (client confidencial do front; o segredo do compose é de dev, troque em produção), `Auth__Audience` (`pdftradutor-api`, exigida no JWT dos apps externos) e `Cors__Origens` (origens dos apps externos, separadas por vírgula). Para rodar a API fora do Docker é preciso defini-las.
 
-Não renomeie a pasta raiz: o `docker-compose` deriva dela o nome dos volumes do banco (`pdftradutor_pgdata`) e do Keycloak (`pdftradutor_keycloak-data`). O realm vem de `keycloak/realm-pdftradutor.json`, importado só se ainda não existe (mudanças no JSON não chegam a um volume já criado).
+Não renomeie a pasta raiz: o `docker-compose` deriva dela o nome dos volumes do banco (`pdftradutor_pgdata`) e do Keycloak (`pdftradutor_keycloak-data`). O realm vem de `keycloak/realm-pdftradutor.json`, importado só se ainda não existe (mudanças no JSON não chegam a um volume já criado: aplique também pelo console ou pela API de administração).
+
+**Rede** (`docker-compose.yml`): só a `api` publica porta (8080). O `db` fica na rede `dados` (`internal`, sem saída), que só a API alcança; o `keycloak` fica na rede `identidade` com a API, servido em `/idp` (`KC_HTTP_RELATIVE_PATH`), com o console publicado só em `127.0.0.1:8081`. O navegador chega ao login pela API: `IdentityProviderProxy` (YARP) repassa só `/idp/realms/pdftradutor/**` e `/idp/resources/**`, derivados de `Auth__Authority`; console (`/idp/admin`) e realm master não passam. As URLs públicas do Keycloak vêm de `KC_HOSTNAME=http://localhost:8080/idp` (o issuer dos tokens); a API fala com `http://keycloak:8080/idp` (`KC_HOSTNAME_BACKCHANNEL_DYNAMIC`). Mudou a porta ou o domínio público? Mude `KC_HOSTNAME`, os redirects dos clients no realm e `Cors__Origens` juntos.
 
 ## Padrões de código (C#, `apps/api`)
 
@@ -72,9 +75,10 @@ Erros: `InvalidInputException` (400), `NotFoundException` (404), `DomainExceptio
 
 Identidade no Keycloak (realm `pdftradutor`, registro de usuário ligado); a API só valida. `Api/AuthSetup.cs` (`AddPdfTranslatorAuth`, `UseCsrfHeaderCheck`) escolhe o esquema por requisição (`AddPolicyScheme`): com `Authorization: Bearer` → JWT (`JwtBearer`, audience `pdftradutor-api`), senão → cookie.
 - **Front (BFF)**: `GET /auth/login?returnUrl=` (só caminho local) faz o desafio OIDC (code + PKCE, `ResponseMode=Query`, porque o `form_post` exige cookie `SameSite=None`+Secure, que não funciona em http://localhost) com o client confidencial `pdftradutor-web`; a sessão fica num cookie `HttpOnly`/`Lax` e o token nunca chega ao JS, por isso `<img src=capa>` e o link do PDF funcionam. Sem sessão a API responde 401 (não redireciona; o `api.js` manda para o login). `GET /auth/me` → `{ nome, email }`. `POST /auth/logout` devolve `{ url }` da saída do Keycloak (fetch não segue redirect); a volta em `/signout-callback-oidc` redireciona para o front.
-- **CSRF**: requisição que não é GET/HEAD/OPTIONS, autenticada por cookie, sem `X-CSRF: 1` → 400. O cabeçalho força o preflight de CORS, que barra outras origens. Bearer não precisa. O `api.js` manda em toda requisição.
+- **CSRF**: requisição que não é GET/HEAD/OPTIONS, autenticada por cookie, sem `X-CSRF: 1` → 400. O cabeçalho força o preflight de CORS, que barra outras origens. Bearer não precisa, nem os formulários do Keycloak que passam pelo proxy `/idp` (o Keycloak tem a proteção dele). O `api.js` manda em toda requisição.
+- **Tela de login**: tema `keycloak/themes/pdftradutor/login` (`parent=base`; `theme.properties` liga as classes do Keycloak às do app, `template.ftl` é o do base com a marca ForgeLabs, `messages_pt_BR.properties` troca alguns textos). O CSS copia os tokens de `apps/web/src/app.css`: mudou cor ou medida no app, mude no tema também. Claro/escuro segue o tema escolhido no app (`localStorage['tema']`, legível porque o login está na mesma origem, em `/idp`) e, sem escolha, o sistema. Em `start-dev` o tema não tem cache: recarregue a página para ver mudanças.
 - **Apps externos**: Bearer de um client público do realm (exemplo `app-externo`, PKCE) com o scope `pdftradutor-api`; a origem precisa estar em `Cors__Origens` (política `AppsExternos`, aplicada só nas rotas de dados).
-- `Program.cs`: `/traducoes` e `/ai` exigem login (`RequireAuthorization`); estáticos e `/auth/login` são públicos. `HttpCurrentUser` (`ICurrentUser`) lê o claim `sub` (`MapInboundClaims = false`).
+- `Program.cs`: `/traducoes` e `/ai` exigem login (`RequireAuthorization`); estáticos, `/auth/login` e o proxy `/idp` (`MapReverseProxy`) são públicos. `HttpCurrentUser` (`ICurrentUser`) lê o claim `sub` (`MapInboundClaims = false`).
 
 ### Fluxo de uma tradução
 

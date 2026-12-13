@@ -1,6 +1,11 @@
 {
   "realm": "pdftradutor",
   "enabled": true,
+  "displayName": "PdfTradutor",
+  "loginTheme": "pdftradutor",
+  "internationalizationEnabled": true,
+  "supportedLocales": ["pt-BR"],
+  "defaultLocale": "pt-BR",
   "registrationAllowed": true,
   "loginWithEmailAllowed": true,
   "resetPasswordAllowed": true,

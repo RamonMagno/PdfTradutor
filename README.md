@@ -10,7 +10,8 @@ páginas escaneadas passam por OCR (tesseract, instalado no Dockerfile).
 PdfTranslator.slnx          solução .NET (abra esta)
 Directory.Build.props       net10.0, nullable, usings: vale para todos os projetos
 Dockerfile, docker-compose.yml
-keycloak/realm-pdftradutor.json  realm do Keycloak (clients, scope pdftradutor-api), importado na primeira subida
+keycloak/realm-pdftradutor.json  realm do Keycloak (clients, scope pdftradutor-api, tema, pt-BR), importado na primeira subida
+keycloak/themes/pdftradutor/     tema das telas de login/cadastro no visual do app (FreeMarker + CSS com os tokens do DESIGN.md)
 apps/
   web/                      front-end React (Vite)
   api/
@@ -27,7 +28,7 @@ apps/
       Pdf/                         PdfReader (PdfPig, guarda a posição de cada bloco; ordem de leitura por XY-cut; links internos/externos, bookmarks e marcadores vetoriais em .Links.cs; formatação inline **negrito**/*itálico*; tabelas com linhas; fórmulas e diagramas vetoriais recortados como imagem via PDFtoImage; OCR com tesseract em páginas escaneadas) e PdfWriter (QuestPDF, partial: layout em .cs, texto em .Text.cs, bookmarks em .Bookmarks.cs; 1 página por página do original, proporção fiel de imagens/capa, rodapé/numeração condicional, links clicáveis, outlines incrementais e fonte com serifa/mono quando o original usa)
       Ai/                          ClaudeClient (SDK Anthropic), OpenAiCompatibleClient, AiClientFactory, criptografia das chaves
       Storage/                     PDFs em disco (pasta Dados)
-    PdfTranslator.Api/             host: endpoints HTTP, worker em segundo plano, Program.cs, login (AuthSetup, AuthEndpoints, HttpCurrentUser)
+    PdfTranslator.Api/             host: endpoints HTTP, worker em segundo plano, Program.cs, login (AuthSetup, AuthEndpoints, HttpCurrentUser, IdentityProviderProxy)
     PdfTranslator.Tests/           xUnit
 ```
 
@@ -78,7 +79,10 @@ Na primeira subida, se não houver conexão cadastrada, `LmStudio__Url` (docker-
 
 ## Login
 
-O login fica no Keycloak (http://localhost:8081, realm `pdftradutor`; console `admin`/`admin`, só para dev).
+O login fica no Keycloak (realm `pdftradutor`), que só existe na rede interna do Docker: o navegador chega à tela
+de login pela própria API, em http://localhost:8080/idp/... (proxy YARP, `IdentityProviderProxy`). O console de
+administração abre só nesta máquina, em http://localhost:8081/idp/admin (`admin`/`admin`, só para dev).
+As telas de login e cadastro usam o tema `keycloak/themes/pdftradutor` (claro/escuro conforme o tema escolhido no app ou, sem escolha, o sistema).
 Cada usuário só vê as próprias traduções e conexões de IA; a de outro dono responde 404.
 Os dados de antes do login ficam com o primeiro usuário que entrar.
 
@@ -91,6 +95,16 @@ Os dados de antes do login ficam com o primeiro usuário que entrar.
   3. faça o login com uma biblioteca OIDC (ex.: `oidc-client-ts`) e chame a API com `Authorization: Bearer <access_token>`;
   4. capa e PDF também precisam do token: `<img src>` e `<a href>` não mandam o cabeçalho, então baixe com
      `fetch` + Bearer e use `URL.createObjectURL(blob)`.
+
+## Rede (docker-compose)
+
+Só a porta 8080 da API (que também serve o front e a tela de login) fica aberta para fora.
+
+| Container | Rede | Porta publicada | Quem alcança |
+|---|---|---|---|
+| `api` | `dados` + `identidade` | 8080 | qualquer um (rotas de dados exigem login) |
+| `db` | `dados` (interna, sem saída) | nenhuma | só a API; para consultar: `docker compose exec db psql -U tradutor -d tradutor` |
+| `keycloak` | `identidade` | `127.0.0.1:8081` | a API e o console nesta máquina |
 
 ## Convenção de nomes
 
@@ -134,7 +148,7 @@ Erros: lance `InvalidInputException` (400), `NotFoundException` (404) ou `Domain
 ## Rodar
 
 ```
-docker compose up --build      # API + front em http://localhost:8080 (aplica as migrations ao subir); Keycloak na 8081
+docker compose up --build      # API + front + login em http://localhost:8080 (aplica as migrations ao subir); console do Keycloak em http://localhost:8081/idp/admin
 dotnet test                    # testes
 cd apps/web && npm run dev     # front em modo dev em http://localhost:5173 (usa a API e o login do Docker)
 

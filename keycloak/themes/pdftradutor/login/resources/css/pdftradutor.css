@@ -1,0 +1,194 @@
+/* Tela de login do PdfTradutor no Keycloak. Tokens copiados de apps/web/src/app.css (DESIGN.md):
+   mudou uma cor ou medida lá, mude aqui também. O tema (data-tema) vem da escolha gravada pelo app,
+   lida pelo script do template.ftl; sem escolha, segue o sistema. */
+@font-face { font-family: "Manrope"; font-weight: 200 800; font-display: swap; src: url("../fonts/manrope-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Manrope"; font-weight: 200 800; font-display: swap; src: url("../fonts/manrope-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root, [data-tema="claro"] {
+  --fundo: #f6f1e7; --superficie: #fffcf6; --campo: #fbf7ef; --linha: #e8dfcf; --linha-forte: #d5c9b4;
+  --texto: #1c2333; --texto-2: #5b6272; --acento: #b44c15; --sobre-acento: #ffffff;
+  --azul: #1f4e8c; --ouro: #8d6516; --ok: #2d7550; --erro: #b0304a;
+  color-scheme: light;
+}
+[data-tema="escuro"] {
+  --fundo: #0f131b; --superficie: #161b25; --campo: #131823; --linha: #252c39; --linha-forte: #364052;
+  --texto: #efe9df; --texto-2: #a3a9b5; --acento: #f08c4e; --sobre-acento: #1b0e05;
+  --azul: #8db5ee; --ouro: #d8b366; --ok: #78c59a; --erro: #f0899c;
+  color-scheme: dark;
+}
+:root {
+  --raio: 14px;
+  --raio-sm: 8px;
+  --fonte: "Manrope", system-ui, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--fundo); scrollbar-color: var(--linha-forte) transparent; }
+body {
+  font: 400 0.9375rem / 1.5 var(--fonte);
+  color: var(--texto);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--acento);
+}
+::selection { background: color-mix(in srgb, var(--acento) 25%, transparent); color: var(--texto); }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+a { color: var(--azul); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Página: a marca sobre um único cartão, no centro da tela. */
+.pagina {
+  min-height: 100dvh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1.5rem;
+  padding: 2.5rem 1rem calc(2.5rem + env(safe-area-inset-bottom));
+}
+.logo { display: flex; align-items: center; gap: 0.7rem; font-weight: 600; font-size: 0.9375rem; letter-spacing: -0.01em; line-height: 1.25; }
+.logo svg { flex: none; }
+.logo .losango { stroke: var(--ouro); }
+.logo small { display: block; font-size: 0.75rem; font-weight: 500; letter-spacing: 0; color: var(--ouro); line-height: 1.3; }
+
+.cartao {
+  width: min(25rem, 100%);
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  padding: 1.25rem 1.5rem;
+  animation: entrar 200ms ease-out both;
+}
+@keyframes entrar { from { opacity: 0; transform: translateY(0.75rem); } }
+
+h1, #kc-page-title { color: var(--azul); font-size: 1.375rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; text-wrap: balance; }
+.cartao-topo { margin-bottom: 1.25rem; }
+h2 { font-size: 1rem; font-weight: 600; }
+
+/* Cadastro: todos os campos são obrigatórios, então "* Campos obrigatórios" e os asteriscos não informam nada.
+   Um campo opcional novo no perfil do realm pede marcar os opcionais (como nos formulários do app), não isto. */
+.obrigatorios .subtitle, .required { display: none; }
+
+/* Depois de informar o usuário: o nome dele e um botão para recomeçar. */
+#kc-username { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.85rem; padding: 0.55rem 0.4rem 0.55rem 0.85rem; background: var(--campo); border: 1px solid var(--linha); border-radius: var(--raio-sm); }
+#kc-attempted-username { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#reset-login { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--raio-sm); color: var(--texto-2); transition: background-color 150ms ease-out, color 150ms ease-out; }
+#reset-login:hover { color: var(--texto); background: color-mix(in srgb, var(--texto) 6%, transparent); }
+.kc-tooltip-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Campos: rótulo visível acima, como nos formulários do app. */
+.grupo { display: flex; flex-direction: column; gap: 0.35rem; margin-bottom: 1rem; }
+.rotulo, .grupo > label, .grupo > div > label { font-size: 0.8125rem; font-weight: 500; color: var(--texto-2); }
+.campo, select.campo, textarea.campo {
+  width: 100%; height: 2.5rem; padding: 0 0.85rem;
+  font: inherit; color: var(--texto);
+  background: var(--campo);
+  border: 1px solid var(--linha-forte); border-radius: var(--raio-sm);
+  transition: border-color 150ms ease-out;
+}
+textarea.campo { height: auto; min-height: 5rem; padding: 0.6rem 0.85rem; resize: vertical; }
+.campo:hover { border-color: var(--texto-2); }
+.campo:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.campo[aria-invalid="true"] { border-color: var(--erro); }
+.campo::placeholder { color: var(--texto-2); }
+.erro-campo { color: var(--erro); font-size: 0.875rem; }
+.dica { color: var(--texto-2); font-size: 0.8125rem; }
+
+/* Senha com o botão de mostrar/ocultar dentro do campo. */
+.grupo-senha { position: relative; display: flex; }
+.grupo-senha .campo { padding-right: 2.75rem; }
+.btn-olho {
+  position: absolute; top: 0.25rem; right: 0.25rem;
+  display: grid; place-items: center; width: 2rem; height: 2rem;
+  color: var(--texto-2); background: none; border: 0; border-radius: 6px; cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.btn-olho:hover { color: var(--texto); background: color-mix(in srgb, var(--texto) 6%, transparent); }
+
+/* Ícones de linha (1.6) desenhados em SVG e pintados com a cor do texto. */
+.icone { display: block; width: 1.125rem; height: 1.125rem; background: currentColor; -webkit-mask: var(--desenho) center / contain no-repeat; mask: var(--desenho) center / contain no-repeat; }
+.icone-olho { --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12Z'/%3E%3Ccircle cx='12' cy='12' r='2.75'/%3E%3C/svg%3E"); }
+.icone-olho-fechado { --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.6 5.6A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.4 3.2M6.5 7.2C4 8.9 2.5 12 2.5 12s3.5 6.5 9.5 6.5a9.4 9.4 0 0 0 4.6-1.2'/%3E%3Cpath d='M9.9 9.9a2.75 2.75 0 0 0 4.2 4.2M3.5 3.5l17 17'/%3E%3C/svg%3E"); }
+.icone-voltar { --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12a8 8 0 1 0 2.4-5.7L4 8.5'/%3E%3Cpath d='M4 4v4.5h4.5'/%3E%3C/svg%3E"); }
+
+/* "Esqueceu sua senha?" alinhado à direita, logo abaixo da senha. */
+.opcoes { display: flex; justify-content: space-between; align-items: center; gap: 0.6rem; margin-top: -0.35rem; font-size: 0.875rem; }
+.opcoes-links { margin-left: auto; }
+.marcar, .checkbox label { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--texto-2); cursor: pointer; }
+input[type="checkbox"] { width: 1rem; height: 1rem; accent-color: var(--acento); }
+
+/* Botões: o primário é o único laranja da tela. */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 2.25rem; padding: 0 0.9rem;
+  font: 500 0.875rem / 1 var(--fonte);
+  color: var(--texto); background: transparent;
+  border: 1px solid var(--linha-forte); border-radius: var(--raio-sm);
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+.btn:hover:not(:disabled) { background: color-mix(in srgb, var(--texto) 6%, transparent); border-color: var(--texto-2); }
+.btn:active:not(:disabled) { background: color-mix(in srgb, var(--texto) 10%, transparent); }
+.btn-primario { color: var(--sobre-acento); background: var(--acento); border-color: var(--acento); }
+.btn-primario:hover:not(:disabled) { background: color-mix(in srgb, var(--acento) 88%, var(--texto)); border-color: color-mix(in srgb, var(--acento) 88%, var(--texto)); }
+.btn-primario:active:not(:disabled) { background: color-mix(in srgb, var(--acento) 80%, var(--texto)); }
+.btn:disabled { opacity: 0.5; cursor: progress; }
+.btn-bloco { width: 100%; }
+.btn-grande { height: 2.5rem; padding: 0 1.25rem; }
+#kc-form-buttons { margin: 1.5rem 0 0; }
+
+/* Criar conta e esqueci a senha: "Voltar para o login" vem antes do botão no HTML do Keycloak;
+   aqui desce para um rodapé com linha, como o "Ainda não tem conta?" da tela de entrar. */
+.grupo:has(> #kc-form-buttons) { flex-direction: column-reverse; align-items: stretch; gap: 0; margin: 0; }
+/* Saída: o Keycloak deixa o bloco de opções vazio; sem link, sem rodapé. */
+.grupo:has(> #kc-form-buttons) > #kc-form-options:not(:has(a)) { display: none; }
+/* Esqueci a senha: a explicação vem depois do rodapé "Voltar para o login"; uma linha só basta. */
+.cartao:has(#kc-reset-password-form) #kc-info { margin-top: 1rem; padding-top: 0; border-top: 0; }
+.grupo:has(> #kc-form-buttons) > #kc-form-options {
+  justify-content: center; margin-top: 1.5rem; padding-top: 1rem;
+  border-top: 1px solid var(--linha);
+}
+.grupo:has(> #kc-form-buttons) > #kc-form-options .opcoes-links { margin-left: 0; }
+.botoes { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.5rem; }
+.botoes .btn { flex: 1 1 auto; }
+
+/* Rodapé do cartão: "Novo usuário? Cadastre-se" e os links de voltar. */
+.cadastro, #kc-info { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--linha); text-align: center; font-size: 0.875rem; color: var(--texto-2); }
+.cadastro a, #kc-info a { font-weight: 500; }
+#kc-form-options a, #kc-info-message a, .instruction a { font-size: 0.875rem; }
+#kc-info-message, .instruction, #kc-error-message p { color: var(--texto-2); }
+#kc-info-message p + p { margin-top: 0.6rem; }
+#kc-error-message p.instruction { margin-bottom: 1rem; }
+#try-another-way, #switch-organization { display: inline-block; margin-top: 1rem; font-size: 0.875rem; }
+
+/* Avisos: tinta do estado sobre 11% dela, borda inteira. */
+.aviso {
+  display: flex; gap: 0.6rem; align-items: flex-start;
+  margin-bottom: 1.25rem; padding: 0.65rem 0.85rem;
+  font-size: 0.875rem; line-height: 1.45; color: var(--texto);
+  background: color-mix(in srgb, var(--texto-2) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--texto-2) 30%, var(--linha));
+  border-radius: var(--raio-sm);
+}
+.aviso.alert-error { background: color-mix(in srgb, var(--erro) 11%, transparent); border-color: color-mix(in srgb, var(--erro) 40%, var(--linha)); }
+.aviso.alert-success { background: color-mix(in srgb, var(--ok) 11%, transparent); border-color: color-mix(in srgb, var(--ok) 40%, var(--linha)); }
+.pf-c-alert__icon:empty, .pf-c-alert__icon:not(:has(span[class]:not([class=""]))) { display: none; }
+
+/* Idiomas (só aparece se o realm tiver mais de um). */
+#kc-locale { float: right; position: relative; }
+#kc-current-locale-link { font: 500 0.8125rem var(--fonte); color: var(--texto-2); background: none; border: 0; cursor: pointer; }
+#language-switch1 { display: none; position: absolute; right: 0; list-style: none; padding: 0.3rem; background: var(--superficie); border: 1px solid var(--linha); border-radius: var(--raio-sm); }
+#kc-locale-dropdown:hover #language-switch1, #kc-current-locale-link[aria-expanded="true"] + #language-switch1 { display: block; }
+
+/* Celular: texto de 16px nos campos (o iOS não dá zoom) e alvos de 44px em telas de toque. */
+@media (max-width: 52rem) {
+  .pagina { justify-content: flex-start; padding-top: max(2.5rem, env(safe-area-inset-top)); }
+  .cartao { padding: 1rem; }
+  .campo { font-size: 16px; }
+}
+@media (pointer: coarse) {
+  .campo, .btn, .btn-grande { min-height: 44px; }
+  .btn-olho { top: 0; right: 0; width: 44px; height: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cartao { animation: none; }
+  * { transition: none !important; }
+}

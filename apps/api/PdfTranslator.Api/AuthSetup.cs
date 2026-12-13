@@ -60,18 +60,23 @@ public static class AuthSetup
 
     /// <summary>
     /// Padrão BFF: o cabeçalho X-CSRF obriga o navegador a fazer preflight de CORS, que barra outras origens.
-    /// Bearer não precisa, porque o navegador não manda o token sozinho.
+    /// Bearer não precisa, porque o navegador não manda o token sozinho. Os formulários do Keycloak que passam
+    /// pelo proxy (IdentityProviderProxy) ficam de fora: o Keycloak tem a proteção dele.
     /// </summary>
-    public static void UseCsrfHeaderCheck(this IApplicationBuilder app) => app.Use(async (context, next) =>
+    public static void UseCsrfHeaderCheck(this IApplicationBuilder app, IConfiguration configuration)
     {
-        if (IsMissingCsrfHeader(context))
+        var proxiedPaths = IdentityProviderProxy.PublicPaths(configuration);
+        app.Use(async (context, next) =>
         {
-            context.Response.StatusCode = StatusCodes.Status400BadRequest;
-            await context.Response.WriteAsJsonAsync($"Falta o cabeçalho {CsrfHeader}: 1.");
-            return;
-        }
-        await next(context);
-    });
+            if (!IdentityProviderProxy.IsProxied(context.Request, proxiedPaths) && IsMissingCsrfHeader(context))
+            {
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                await context.Response.WriteAsJsonAsync($"Falta o cabeçalho {CsrfHeader}: 1.");
+                return;
+            }
+            await next(context);
+        });
+    }
 
     internal static bool IsMissingCsrfHeader(HttpContext context)
     {

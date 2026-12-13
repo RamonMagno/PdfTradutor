@@ -14,6 +14,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddPdfTranslatorAuth(builder.Configuration);
+builder.Services.AddIdentityProviderProxy(builder.Configuration);
 builder.Services.AddScoped<TranslationService>();
 builder.Services.AddScoped<TranslationProcessor>();
 builder.Services.AddScoped<AiSettingsService>();
@@ -37,7 +38,7 @@ app.UseExceptionHandler(HttpErrors.Handle);
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseCsrfHeaderCheck();
+app.UseCsrfHeaderCheck(app.Configuration);
 
 // dados de cada usuário: exigem login (cookie do front ou Bearer de app externo); os estáticos continuam públicos
 var userData = app.MapGroup("")
@@ -46,6 +47,7 @@ var userData = app.MapGroup("")
 userData.MapTranslations();
 userData.MapAi();
 app.MapAuth();
+app.MapReverseProxy(); // tela de login do Keycloak (rede interna) em /idp/...: ver IdentityProviderProxy
 app.UseDefaultFiles();
 app.UseStaticFiles(); // front-end React compilado em wwwroot (ver Dockerfile)
 app.Run();
