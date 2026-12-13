@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
+using PdfTranslator.Api.Endpoints;
 using PdfTranslator.Application.Abstractions;
 using PdfTranslator.Application.Ai;
 using PdfTranslator.Application.Translations;
@@ -130,6 +131,7 @@ public static class AuthSetup
         options.Scope.Add("email");
         options.Events.OnTicketReceived = AdoptOrphansAsync;
         options.Events.OnRedirectToIdentityProviderForSignOut = ReturnSignOutUrlAsync;
+        options.Events.OnSignedOutCallbackRedirect = RedirectAfterSignOut;
     }
 
     // shortcut: o primeiro usuário que entra fica com os dados de antes do login; remover quando não houver instalação antiga.
@@ -149,12 +151,23 @@ public static class AuthSetup
 
     /// <summary>
     /// O logout é um POST por fetch, que não pode seguir o redirect para o provedor: devolve a URL de saída
-    /// para o front navegar até ela. Sem `state`, a volta (signout-callback-oidc) cai em SignedOutRedirectUri ("/").
+    /// para o front navegar até ela. A volta (signout-callback-oidc) vem sem `state`: ver RedirectAfterSignOut.
     /// </summary>
     static async Task ReturnSignOutUrlAsync(RedirectContext context)
     {
         context.Response.StatusCode = StatusCodes.Status200OK;
         await context.Response.WriteAsJsonAsync(new { url = context.ProtocolMessage.CreateLogoutRequestUrl() });
         context.HandleResponse();
+    }
+
+    /// <summary>
+    /// Sem `state` o handler só responde 200 vazio na volta do provedor (página em branco): manda para o front,
+    /// que pede o login de novo. Só caminho local, como no /auth/login.
+    /// </summary>
+    static Task RedirectAfterSignOut(RemoteSignOutContext context)
+    {
+        context.Response.Redirect(AuthEndpoints.LocalUrlOrHome(context.Properties?.RedirectUri));
+        context.HandleResponse();
+        return Task.CompletedTask;
     }
 }
