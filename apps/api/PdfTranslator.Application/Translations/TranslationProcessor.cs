@@ -54,7 +54,7 @@ public class TranslationProcessor(
         var translation = await repository.GetAsync(id, ct) ?? throw new NotFoundException("Tradução não encontrada.");
         try
         {
-            var model = await aiSettings.CreateDefaultClientAsync(ct);
+            var model = await aiSettings.CreateDefaultClientAsync(translation.OwnerId, ct);
             var document = pdfReader.Read(files.OriginalPath(id));
             var targetLanguage = Languages.EnglishName(translation.TargetLanguage);
             var sourceLanguage = translation.SourceLanguage ?? await DetectLanguageAsync(model, document.Pages, ct);

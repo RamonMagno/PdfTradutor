@@ -8,11 +8,19 @@ public interface ITranslationRepository
 {
     Task<Translation?> GetAsync(Guid id, CancellationToken ct = default);
 
-    /// <summary>Mais recentes primeiro, só as que passam no filtro, começando depois do cursor (se houver).</summary>
-    Task<List<Translation>> ListAsync(TranslationFilter filter, TranslationCursor? after, int count, CancellationToken ct = default);
+    /// <summary>Do dono, mais recentes primeiro, só as que passam no filtro, começando depois do cursor (se houver).</summary>
+    Task<List<Translation>> ListAsync(
+        string ownerId,
+        TranslationFilter filter,
+        TranslationCursor? after,
+        int count,
+        CancellationToken ct = default);
 
-    /// <summary>Quantas traduções passam no filtro, por status.</summary>
-    Task<Dictionary<TranslationStatus, int>> CountByStatusAsync(TranslationFilter filter, CancellationToken ct = default);
+    /// <summary>Quantas traduções do dono passam no filtro, por status.</summary>
+    Task<Dictionary<TranslationStatus, int>> CountByStatusAsync(string ownerId, TranslationFilter filter, CancellationToken ct = default);
+
+    /// <summary>Passa para o dono todas as traduções sem dono (de antes do login existir).</summary>
+    Task AdoptOrphansAsync(string ownerId, CancellationToken ct = default);
 
     /// <summary>A próxima com status Queued: primeiro a priorizada mais recentemente, depois a mais antiga.</summary>
     Task<Translation?> NextInQueueAsync(CancellationToken ct = default);

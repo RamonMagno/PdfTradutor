@@ -6,8 +6,13 @@ using PdfTranslator.Domain.Translations;
 
 namespace PdfTranslator.Application.Translations;
 
-/// <summary>Casos de uso disparados pelo usuário (endpoints HTTP).</summary>
-public class TranslationService(ITranslationRepository repository, ITranslationFiles files, IPdfReader pdfReader, IPdfWriter pdfWriter)
+/// <summary>Casos de uso disparados pelo usuário (endpoints HTTP). Cada usuário só vê e mexe nas próprias traduções.</summary>
+public class TranslationService(
+    ITranslationRepository repository,
+    ITranslationFiles files,
+    IPdfReader pdfReader,
+    IPdfWriter pdfWriter,
+    ICurrentUser currentUser)
 {
     const string PdfSignature = "%PDF-";
     const int DefaultPageSize = 20;
@@ -28,7 +33,7 @@ public class TranslationService(ITranslationRepository repository, ITranslationF
 
         pdf.Seek(0, SeekOrigin.Begin);
 
-        var translation = new Translation(Path.GetFileName(fileName), targetLanguage);
+        var translation = new Translation(currentUser.Id, Path.GetFileName(fileName), targetLanguage);
         await files.SaveOriginalAsync(translation.Id, pdf, ct);
         repository.Add(translation);
         await repository.SaveAsync(ct);
@@ -47,7 +52,7 @@ public class TranslationService(ITranslationRepository repository, ITranslationF
         }
 
         // Pede 1 a mais só para saber se existe próxima página.
-        var items = await repository.ListAsync(filter ?? TranslationFilter.None, after, pageSize + 1, ct);
+        var items = await repository.ListAsync(currentUser.Id, filter ?? TranslationFilter.None, after, pageSize + 1, ct);
         bool hasNextPage = items.Count > pageSize;
         string? nextCursor = hasNextPage ? TranslationCursor.From(items[pageSize - 1]).ToString() : null;
 
@@ -57,7 +62,7 @@ public class TranslationService(ITranslationRepository repository, ITranslationF
     /// <summary>Contagem por status. O filtro de status é ignorado: o cabeçalho mostra quantas há em cada um.</summary>
     public async Task<TranslationSummary> SummaryAsync(TranslationFilter filter, CancellationToken ct = default)
     {
-        var countsByStatus = await repository.CountByStatusAsync(filter with { Statuses = [] }, ct);
+        var countsByStatus = await repository.CountByStatusAsync(currentUser.Id, filter with { Statuses = [] }, ct);
         var countsByStatusName = Enum.GetValues<TranslationStatus>()
             .ToDictionary(StatusNames.Of, status => countsByStatus.GetValueOrDefault(status));
         return new(countsByStatusName.Values.Sum(), countsByStatusName);
@@ -73,8 +78,9 @@ public class TranslationService(ITranslationRepository repository, ITranslationF
         ChangeStatusAsync(id, translation => translation.Resume(), ct);
 
     /// <summary>
-    /// "Iniciar agora": a tradução da fila passa à frente e a que está em andamento é pausada.
-    /// O worker solta a pausada ao terminar o trecho atual e pega esta em seguida.
+    /// "Iniciar agora": a tradução da fila passa à frente e a que está em andamento, se for do mesmo usuário, é pausada.
+    /// O worker solta a pausada ao terminar o trecho atual e pega esta em seguida. A de outro usuário não é pausada:
+    /// a fila é uma só (o modelo local só aguenta uma tradução), então esta entra logo depois dela.
     /// </summary>
     public async Task<TranslationDto> StartNowAsync(Guid id, CancellationToken ct = default)
     {
@@ -90,10 +96,21 @@ public class TranslationService(ITranslationRepository repository, ITranslationF
             {
                 // Terminou ou falhou enquanto isso: não há mais o que pausar.
             }
+            catch (NotFoundException)
+            {
+                // É de outro usuário (ou foi apagada): não pausa.
+            }
         }
 
         return prioritized;
     }
+
+    /// <summary>
+    /// shortcut: o primeiro usuário que entra fica com as traduções de antes do login (sem dono);
+    /// remover quando não houver mais instalação antiga.
+    /// </summary>
+    public Task AdoptOrphansAsync(string ownerId, CancellationToken ct = default) =>
+        repository.AdoptOrphansAsync(ownerId, ct);
 
     /// <summary>Apaga a tradução, seus trechos e a pasta de arquivos. Em andamento, precisa pausar antes (o worker está usando).</summary>
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
@@ -207,8 +224,17 @@ public class TranslationService(ITranslationRepository repository, ITranslationF
         return bytesRead == header.Length && Encoding.ASCII.GetString(header) == PdfSignature;
     }
 
-    async Task<Translation> LoadAsync(Guid id, CancellationToken ct) =>
-        await repository.GetAsync(id, ct) ?? throw new NotFoundException("Tradução não encontrada.");
+    // A de outro usuário também dá 404, para não revelar que existe.
+    async Task<Translation> LoadAsync(Guid id, CancellationToken ct)
+    {
+        var translation = await repository.GetAsync(id, ct);
+        if (translation == null || translation.OwnerId != currentUser.Id)
+        {
+            throw new NotFoundException("Tradução não encontrada.");
+        }
+
+        return translation;
+    }
 
     // O worker grava progresso na mesma linha; se colidir, relê e tenta de novo.
     async Task<TranslationDto> ChangeStatusAsync(Guid id, Action<Translation> changeStatus, CancellationToken ct)

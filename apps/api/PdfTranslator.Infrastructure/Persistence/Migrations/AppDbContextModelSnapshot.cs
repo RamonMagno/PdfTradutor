@@ -39,6 +39,10 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("ProtectedApiKey")
                         .HasColumnType("text");
 
@@ -47,6 +51,8 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
 
                     b.ToTable("AiConnections");
                 });
@@ -74,9 +80,15 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ConnectionId");
+
+                    b.HasIndex("OwnerId");
 
                     b.ToTable("AiModels");
                 });
@@ -129,6 +141,11 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("Arquivo");
 
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("Dono");
+
                     b.Property<DateTime?>("PrioritizedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("PriorizadoEm");
@@ -165,6 +182,8 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
                         .HasColumnName("xmin");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OwnerId");
 
                     b.ToTable("Traducoes", (string)null);
                 });

@@ -20,6 +20,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Translation>(entity =>
         {
             entity.ToTable("Traducoes");
+            entity.Property(translation => translation.OwnerId).HasColumnName("Dono");
+            entity.HasIndex(translation => translation.OwnerId);
             entity.Property(translation => translation.FileName).HasColumnName("Arquivo");
             entity.Property(translation => translation.TargetLanguage).HasColumnName("IdiomaDestino");
             entity.Property(translation => translation.SourceLanguage).HasColumnName("IdiomaOrigem");
@@ -57,10 +59,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             entity.Property(connection => connection.Provider).HasConversion<string>();
             entity.Ignore(connection => connection.EffectiveBaseUrl);
+            entity.HasIndex(connection => connection.OwnerId);
         });
 
         modelBuilder.Entity<AiModel>(entity =>
         {
+            entity.HasIndex(model => model.OwnerId);
             entity.HasOne<AiConnection>()
                 .WithMany()
                 .HasForeignKey(model => model.ConnectionId)
