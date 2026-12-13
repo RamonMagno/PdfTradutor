@@ -11,6 +11,6 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\PdfTranslator.Infrastructure\PdfTranslator.Infrastructure.csproj" />
+    <ProjectReference Include="..\PdfTranslator.Api\PdfTranslator.Api.csproj" />
   </ItemGroup>
 </Project>
