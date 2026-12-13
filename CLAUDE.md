@@ -32,6 +32,8 @@ Não renomeie a pasta raiz: o `docker-compose` deriva dela o nome dos volumes do
 
 **Rede** (`docker-compose.yml`): só a `api` publica porta (8080). O `db` fica na rede `dados` (`internal`, sem saída), que só a API alcança; o `keycloak` fica na rede `identidade` com a API, servido em `/idp` (`KC_HTTP_RELATIVE_PATH`), com o console publicado só em `127.0.0.1:8081`. O navegador chega ao login pela API: `IdentityProviderProxy` (YARP) repassa só `/idp/realms/pdftradutor/**` e `/idp/resources/**`, derivados de `Auth__Authority`; console (`/idp/admin`) e realm master não passam. As URLs públicas do Keycloak vêm de `KC_HOSTNAME=http://localhost:8080/idp` (o issuer dos tokens); a API fala com `http://keycloak:8080/idp` (`KC_HOSTNAME_BACKCHANNEL_DYNAMIC`). Mudou a porta ou o domínio público? Mude `KC_HOSTNAME`, os redirects dos clients no realm e `Cors__Origens` juntos.
 
+**Limites** (`deploy.resources.limits` no compose): `api` com 1,5 GiB e 2 CPUs (pico medido de ~1,26 GiB num livro de 78 MB; com 512 MiB o processo morre por falta de memória) e `db` com 512 MiB. O `keycloak` não tem limite (~850 MiB parado, nunca testado com limite). Baixou o limite da API? Teste antes com o maior livro.
+
 ## Padrões de código (C#, `apps/api`)
 
 Valem para código novo e para todo trecho alterado, inclusive nos testes. O objetivo é código legível e explícito: ninguém deve precisar decifrar uma linha para entender o que ela faz.

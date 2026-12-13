@@ -16,6 +16,10 @@ services:
       test: ["CMD-SHELL", "pg_isready -U tradutor"]
       interval: 3s
       retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 512m # medido: ~30 MiB com um usuário; folga para cache e consultas da lista
     restart: unless-stopped
 
   api:
@@ -42,6 +46,11 @@ services:
     networks:
       - dados
       - identidade # também dá saída para a internet (provedores de IA) e para o LM Studio no host
+    deploy:
+      resources:
+        limits:
+          memory: 1536m # medido: pico de ~1,26 GiB lendo um livro de 78 MB; com 512m o processo morre por falta de memória
+          cpus: "2" # picos de ~2,6 núcleos (capas e recortes); o resto do tempo 0,5 a 1
     restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"

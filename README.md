@@ -106,6 +106,8 @@ Só a porta 8080 da API (que também serve o front e a tela de login) fica abert
 | `db` | `dados` (interna, sem saída) | nenhuma | só a API; para consultar: `docker compose exec db psql -U tradutor -d tradutor` |
 | `keycloak` | `identidade` | `127.0.0.1:8081` | a API e o console nesta máquina |
 
+Limites de recursos: API com 1,5 GiB e 2 CPUs (livros grandes chegam a ~1,26 GiB), Postgres com 512 MiB e Keycloak sem limite.
+
 ## Convenção de nomes
 
 O código usa nomes em inglês. Três contratos externos continuam com os nomes originais em português,
