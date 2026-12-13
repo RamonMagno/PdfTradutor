@@ -21,7 +21,7 @@ const ATIVOS =['NaFila', 'Traduzindo']
 const POLL_MS = 4000
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
-export default function App() {
+export default function App({ usuario }) {
   const [itens, setItens] = useState([])
   const [proximo, setProximo] = useState(null)
   const [carregando, setCarregando] = useState(true)
@@ -94,9 +94,9 @@ export default function App() {
 
   return (
     <div className="app">
-      <Lateral tela={tela} />
+      <Lateral tela={tela} usuario={usuario} />
       <div className="conteudo">
-        <header className="topo-movel"><Logo /><Tema /></header>
+        <header className="topo-movel"><Logo /><div className="topo-acoes"><Tema /><Conta usuario={usuario} /></div></header>
 
         {tela === 'pedidos' && (
           <main aria-labelledby="titulo">
@@ -251,7 +251,7 @@ function Logo() {
   )
 }
 
-function Lateral({ tela }) {
+function Lateral({ tela, usuario }) {
   return (
     <nav className="lateral" aria-label="Principal">
       <Logo />
@@ -265,7 +265,26 @@ function Lateral({ tela }) {
         ))}
       </ul>
       <Tema />
+      <Conta usuario={usuario} />
     </nav>
+  )
+}
+
+// Quem entrou e o botão de sair: no pé do menu lateral e, no celular, na barra do topo.
+function Conta({ usuario }) {
+  const [saindo, setSaindo] = useState(false)
+  async function sair() {
+    setSaindo(true)
+    try { await api.sair() } catch { setSaindo(false) }
+  }
+  return (
+    <div className="conta">
+      <span className="conta-nome" title={usuario.email ?? undefined}>{usuario.nome ?? usuario.email}</span>
+      <button type="button" className="sair" onClick={sair} disabled={saindo}>
+        <Icone><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4m4 4H4" /></Icone>
+        <span>Sair</span>
+      </button>
+    </div>
   )
 }
 

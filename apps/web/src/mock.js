@@ -83,6 +83,8 @@ export async function iniciar(id) {
   t.status = 'Traduzindo'
   return publico(t)
 }
+export const eu = async () => ({ nome: 'Leitora de Teste', email: 'teste@exemplo.com' })
+export const sair = () => { location.href = '/?mock' }
 export async function excluir(id) { await espera(); itens = itens.filter(t => t.id !== id); return null }
 export const pdfUrl = () => '#'
 

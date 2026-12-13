@@ -1,18 +1,25 @@
 // Cliente fino da API. Erros viram Error com o texto que a API devolveu.
 // Leituras (GET) tentam de novo quando a API está fora do ar ou reiniciando (rede caiu, 502/503/504),
 // para a tela mostrar o carregamento em vez de um erro que some ao recarregar.
+// Toda requisição leva `X-CSRF: 1` (a API recusa escrita por cookie sem ele); 401 manda para o login e volta à mesma tela.
 const ESPERAS = [500, 1000, 2000]
-async function req(url, opts) {
-  const leitura = !opts?.method || opts.method === 'GET'
+async function req(url, opts = {}) {
+  const leitura = !opts.method || opts.method === 'GET'
+  // Sem Content-Type aqui: com FormData o navegador põe o multipart com o boundary.
+  const comCsrf = { ...opts, headers: { ...opts.headers, 'X-CSRF': '1' } }
   let r
   for (let i = 0; ; i++) {
     try {
-      r = await fetch(url, opts)
+      r = await fetch(url, comCsrf)
       if (!leitura || i === ESPERAS.length || ![502, 503, 504].includes(r.status)) break
     } catch (e) {
       if (!leitura || i === ESPERAS.length) throw new Error('Não foi possível falar com o servidor. Verifique se a API está rodando.', { cause: e })
     }
     await new Promise(ok => setTimeout(ok, ESPERAS[i]))
+  }
+  if (r.status === 401) {
+    location.href = '/auth/login?returnUrl=' + encodeURIComponent(location.pathname + location.search + location.hash)
+    return new Promise(() => {}) // a página vai sair: quem chamou fica carregando em vez de mostrar um erro
   }
   if (!r.ok) {
     let msg = await r.text()
@@ -23,6 +30,11 @@ async function req(url, opts) {
   return r.status === 204 ? null : r.json()
 }
 const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+
+// Sessão (/auth): eu() devolve { nome, email }; sair() encerra o cookie e segue para a saída do Keycloak,
+// que a API devolve em { url } porque o fetch não segue esse redirecionamento.
+export let eu = () => req('/auth/me')
+export let sair = async () => { location.href = (await req('/auth/logout', { method: 'POST' })).url }
 
 // Traduções (/traducoes)
 // filtros: { busca, situacao, idioma }; vazios ficam fora da URL.
@@ -46,7 +58,7 @@ export let enviar = function (arquivo, idioma) {
 
 // Modo de teste (só em `npm run dev`): /?mock troca as rotas de pedidos por dados falsos em memória (src/mock.js).
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('mock'))
-  ({ listar, resumo, obter, pausar, retomar, iniciar, excluir, pdfUrl, capaUrl, enviar } = await import('./mock.js'))
+  ({ eu, sair, listar, resumo, obter, pausar, retomar, iniciar, excluir, pdfUrl, capaUrl, enviar } = await import('./mock.js'))
 
 // Provedores de IA (/ai)
 export const provedores = () => req('/ai/providers')
