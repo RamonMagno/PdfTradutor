@@ -20,11 +20,18 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      keycloak:
+        condition: service_started
     environment:
       ConnectionStrings__Db: Host=db;Database=tradutor;Username=tradutor;Password=tradutor
       LmStudio__Url: http://host.docker.internal:1234 # só na primeira subida: vira a conexão "LM Studio" em /ai/connections. Depois pode remover.
       Dados: /dados
       Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
+      Auth__Authority: http://keycloak:8080/realms/pdftradutor # o issuer dos tokens continua http://localhost:8081 (KC_HOSTNAME)
+      Auth__ClientId: pdftradutor-web
+      Auth__ClientSecret: pdftradutor-web-dev-secret # segredo de dev, igual ao do realm: trocar em produção
+      Auth__Audience: pdftradutor-api
+      Cors__Origens: http://localhost:5173 # origens dos apps web externos, separadas por vírgula
     ports:
       - "8080:8080"
     volumes:
@@ -33,5 +40,21 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: start-dev --import-realm # importa keycloak/realm-pdftradutor.json só se o realm ainda não existe
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin # console em http://localhost:8081 (dev)
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8081
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true" # a API fala com http://keycloak:8080 e o issuer continua localhost:8081
+    ports:
+      - "8081:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data # usuários: perder o banco muda o "sub" e esconde os dados de cada um
+      - ./keycloak:/opt/keycloak/data/import:ro
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  keycloak-data:
