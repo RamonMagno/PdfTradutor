@@ -135,7 +135,6 @@ public class AiSettingsTests
         public Task<List<AiConnection>> ListConnectionsAsync(string ownerId, CancellationToken ct) =>
             Task.FromResult(Connections.Where(connection => connection.OwnerId == ownerId).ToList());
 
-        public Task<bool> AnyConnectionAsync(CancellationToken ct) => Task.FromResult(Connections.Count > 0);
 
         public Task<AiConnection?> GetConnectionAsync(Guid id, CancellationToken ct) =>
             Task.FromResult(Connections.FirstOrDefault(connection => connection.Id == id));
@@ -149,7 +148,6 @@ public class AiSettingsTests
         public Task<AiModel?> GetDefaultModelAsync(string ownerId, CancellationToken ct) =>
             Task.FromResult(Models.FirstOrDefault(model => model.OwnerId == ownerId && model.IsDefault));
 
-        public Task AdoptOrphansAsync(string ownerId, CancellationToken ct) => throw new NotSupportedException();
 
         public void Add(AiConnection connection) => Connections.Add(connection);
 

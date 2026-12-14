@@ -98,7 +98,6 @@ public class TranslationServiceTests
 
         public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
 
-        public Task AdoptOrphansAsync(string ownerId, CancellationToken ct) => throw new NotSupportedException();
 
         public Task<Translation?> NextInQueueAsync(CancellationToken ct) => throw new NotSupportedException();
 

@@ -102,11 +102,6 @@ public class TranslationRepository(AppDbContext dbContext) : ITranslationReposit
             .Where(translation => translation.Status == TranslationStatus.Translating)
             .ExecuteUpdateAsync(setters => setters.SetProperty(translation => translation.Status, TranslationStatus.Queued), ct);
 
-    public Task AdoptOrphansAsync(string ownerId, CancellationToken ct) =>
-        dbContext.Translations
-            .Where(translation => translation.OwnerId == "")
-            .ExecuteUpdateAsync(setters => setters.SetProperty(translation => translation.OwnerId, ownerId), ct);
-
     public Task ReloadAsync(Translation translation, CancellationToken ct) => dbContext.Entry(translation).ReloadAsync(ct);
 
     public Task<Dictionary<(int Page, int Index), Segment>> GetSegmentsAsync(Guid translationId, CancellationToken ct) =>

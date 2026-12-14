@@ -105,13 +105,6 @@ public class TranslationService(
         return prioritized;
     }
 
-    /// <summary>
-    /// shortcut: o primeiro usuário que entra fica com as traduções de antes do login (sem dono);
-    /// remover quando não houver mais instalação antiga.
-    /// </summary>
-    public Task AdoptOrphansAsync(string ownerId, CancellationToken ct = default) =>
-        repository.AdoptOrphansAsync(ownerId, ct);
-
     /// <summary>Apaga a tradução, seus trechos e a pasta de arquivos. Em andamento, precisa pausar antes (o worker está usando).</summary>
     public async Task DeleteAsync(Guid id, CancellationToken ct = default)
     {

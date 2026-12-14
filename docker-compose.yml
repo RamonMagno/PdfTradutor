@@ -31,7 +31,6 @@ services:
         condition: service_started
     environment:
       ConnectionStrings__Db: Host=db;Database=tradutor;Username=tradutor;Password=tradutor
-      LmStudio__Url: http://host.docker.internal:1234 # só na primeira subida: vira a conexão "LM Studio" em /ai/connections. Depois pode remover.
       Dados: /dados
       Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
       Auth__Authority: http://keycloak:8080/idp/realms/pdftradutor # rede interna; o issuer dos tokens é http://localhost:8080/idp/... (KC_HOSTNAME)

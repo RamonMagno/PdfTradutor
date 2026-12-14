@@ -19,9 +19,6 @@ public interface ITranslationRepository
     /// <summary>Quantas traduções do dono passam no filtro, por status.</summary>
     Task<Dictionary<TranslationStatus, int>> CountByStatusAsync(string ownerId, TranslationFilter filter, CancellationToken ct = default);
 
-    /// <summary>Passa para o dono todas as traduções sem dono (de antes do login existir).</summary>
-    Task AdoptOrphansAsync(string ownerId, CancellationToken ct = default);
-
     /// <summary>A próxima com status Queued: primeiro a priorizada mais recentemente, depois a mais antiga.</summary>
     Task<Translation?> NextInQueueAsync(CancellationToken ct = default);
 

@@ -12,7 +12,6 @@ public class AiSettingsRepository(AppDbContext dbContext) : IAiSettingsRepositor
             .OrderBy(connection => connection.Name)
             .ToListAsync(ct);
 
-    public Task<bool> AnyConnectionAsync(CancellationToken ct) => dbContext.AiConnections.AnyAsync(ct);
 
     public Task<AiConnection?> GetConnectionAsync(Guid id, CancellationToken ct) =>
         dbContext.AiConnections.FirstOrDefaultAsync(connection => connection.Id == id, ct);
@@ -28,16 +27,6 @@ public class AiSettingsRepository(AppDbContext dbContext) : IAiSettingsRepositor
 
     public Task<AiModel?> GetDefaultModelAsync(string ownerId, CancellationToken ct) =>
         dbContext.AiModels.FirstOrDefaultAsync(model => model.OwnerId == ownerId && model.IsDefault, ct);
-
-    public async Task AdoptOrphansAsync(string ownerId, CancellationToken ct)
-    {
-        await dbContext.AiConnections
-            .Where(connection => connection.OwnerId == "")
-            .ExecuteUpdateAsync(setters => setters.SetProperty(connection => connection.OwnerId, ownerId), ct);
-        await dbContext.AiModels
-            .Where(model => model.OwnerId == "")
-            .ExecuteUpdateAsync(setters => setters.SetProperty(model => model.OwnerId, ownerId), ct);
-    }
 
     public void Add(AiConnection connection) => dbContext.AiConnections.Add(connection);
 

@@ -54,7 +54,7 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.ToTable("AiConnections");
+                    b.ToTable("AiConnections", "ia");
                 });
 
             modelBuilder.Entity("PdfTranslator.Domain.Ai.AiModel", b =>
@@ -90,7 +90,7 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.ToTable("AiModels");
+                    b.ToTable("AiModels", "ia");
                 });
 
             modelBuilder.Entity("PdfTranslator.Domain.Translations.Segment", b =>
@@ -119,7 +119,7 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
                     b.HasKey("TranslationId", "Page", "Index")
                         .HasName("PK_Trechos");
 
-                    b.ToTable("Trechos", (string)null);
+                    b.ToTable("Trechos", "traducao");
                 });
 
             modelBuilder.Entity("PdfTranslator.Domain.Translations.Translation", b =>
@@ -185,7 +185,7 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.ToTable("Traducoes", (string)null);
+                    b.ToTable("Traducoes", "traducao");
                 });
 
             modelBuilder.Entity("PdfTranslator.Domain.Ai.AiModel", b =>

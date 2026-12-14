@@ -8,7 +8,6 @@ using PdfTranslator.Application.Translations;
 using PdfTranslator.Infrastructure;
 
 const long MaxUploadBytes = 200 * 1024 * 1024;
-const string LegacyLmStudioModelId = "hy-mt3-7b";
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -26,13 +25,6 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = 
 var app = builder.Build();
 
 await app.Services.MigrateDatabaseAsync();
-
-using (var scope = app.Services.CreateScope())
-{
-    // shortcut: importa a configuração antiga (LmStudio__Url) uma vez; remover junto com a variável do docker-compose quando ninguém mais depender dela.
-    var aiSettings = scope.ServiceProvider.GetRequiredService<AiSettingsService>();
-    await aiSettings.ImportLegacyLmStudioAsync(app.Configuration["LmStudio:Url"], LegacyLmStudioModelId);
-}
 
 app.UseExceptionHandler(HttpErrors.Handle);
 app.UseCors();

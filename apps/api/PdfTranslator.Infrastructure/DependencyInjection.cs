@@ -13,8 +13,6 @@ namespace PdfTranslator.Infrastructure;
 
 public static class DependencyInjection
 {
-    const string InitialSchemaId = "20261206013956_InitialSchema";
-
     /// <summary>Liga as interfaces da Application às implementações. Configuração: ConnectionStrings:Db, Dados.</summary>
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
@@ -49,18 +47,6 @@ public static class DependencyInjection
     {
         using var scope = services.CreateScope();
         var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
-
-        // Bancos criados antes das migrations (por EnsureCreated) já têm o esquema da InitialSchema: marca como aplicada.
-        // Se o banco ainda não existe, o MigrateAsync cria do zero.
-        if (await database.CanConnectAsync())
-        {
-            await database.ExecuteSqlRawAsync("""
-                CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" ("MigrationId" varchar(150) PRIMARY KEY, "ProductVersion" varchar(32) NOT NULL);
-                INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-                SELECT {0}, '10.0.15' WHERE to_regclass('public."Traducoes"') IS NOT NULL
-                ON CONFLICT DO NOTHING;
-                """, InitialSchemaId);
-        }
 
         await database.MigrateAsync();
     }

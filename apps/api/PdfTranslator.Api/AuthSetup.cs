@@ -5,8 +5,6 @@ using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using PdfTranslator.Api.Endpoints;
 using PdfTranslator.Application.Abstractions;
-using PdfTranslator.Application.Ai;
-using PdfTranslator.Application.Translations;
 
 namespace PdfTranslator.Api;
 
@@ -134,24 +132,8 @@ public static class AuthSetup
         options.MapInboundClaims = false;
         options.SaveTokens = true; // o id_token vira id_token_hint no logout
         options.Scope.Add("email");
-        options.Events.OnTicketReceived = AdoptOrphansAsync;
         options.Events.OnRedirectToIdentityProviderForSignOut = ReturnSignOutUrlAsync;
         options.Events.OnSignedOutCallbackRedirect = RedirectAfterSignOut;
-    }
-
-    // shortcut: o primeiro usuário que entra fica com os dados de antes do login; remover quando não houver instalação antiga.
-    static async Task AdoptOrphansAsync(TicketReceivedContext context)
-    {
-        // o HttpContext.User ainda não foi preenchido aqui: o sub vem do ticket
-        var ownerId = context.Principal?.FindFirst(SubjectClaim)?.Value;
-        if (string.IsNullOrEmpty(ownerId))
-        {
-            return;
-        }
-        var services = context.HttpContext.RequestServices;
-        var ct = context.HttpContext.RequestAborted;
-        await services.GetRequiredService<TranslationService>().AdoptOrphansAsync(ownerId, ct);
-        await services.GetRequiredService<AiSettingsService>().AdoptOrphansAsync(ownerId, ct);
     }
 
     /// <summary>

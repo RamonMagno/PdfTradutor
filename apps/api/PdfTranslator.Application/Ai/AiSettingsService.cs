@@ -13,9 +13,6 @@ public class AiSettingsService(
     IAiClientFactory clientFactory,
     ICurrentUser currentUser)
 {
-    /// <summary>Dono das conexões criadas pela configuração antiga; o primeiro usuário que entrar as adota.</summary>
-    const string NoOwner = "";
-
     public static IEnumerable<AiProviderDto> Providers() =>
         Enum.GetValues<AiProvider>().Select(provider => new AiProviderDto(
             provider,
@@ -151,40 +148,6 @@ public class AiSettingsService(
                 "Nenhum modelo de IA padrão cadastrado. Cadastre uma conexão e um modelo em /ai e retome a tradução.");
         return await CreateClientAsync(defaultModel, ct);
     }
-
-    /// <summary>
-    /// Na primeira inicialização após a criação deste cadastro, transforma a configuração antiga (LmStudio:Url)
-    /// em conexão + modelo padrão, para a instalação existente continuar traduzindo sem configurar nada.
-    /// Fica sem dono até o primeiro usuário entrar e adotá-la (AdoptOrphansAsync).
-    /// </summary>
-    public async Task ImportLegacyLmStudioAsync(string? url, string modelId, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            return;
-        }
-
-        if (await repository.AnyConnectionAsync(ct))
-        {
-            return;
-        }
-
-        var connection = new AiConnection(NoOwner, "LM Studio", AiProvider.LmStudio, url, protectedApiKey: null);
-        repository.Add(connection);
-
-        var model = new AiModel(NoOwner, connection.Id, name: modelId, modelId);
-        model.SetDefault(true);
-        repository.Add(model);
-
-        await repository.SaveAsync(ct);
-    }
-
-    /// <summary>
-    /// shortcut: o primeiro usuário que entra fica com as conexões e modelos de antes do login (sem dono),
-    /// inclusive a conexão criada por ImportLegacyLmStudioAsync; remover quando não houver mais instalação antiga.
-    /// </summary>
-    public Task AdoptOrphansAsync(string ownerId, CancellationToken ct = default) =>
-        repository.AdoptOrphansAsync(ownerId, ct);
 
     // Não confere o dono: o modelo já foi conferido (ou veio do dono da tradução) e a conexão é sempre do mesmo dono.
     async Task<IAiClient> CreateClientAsync(AiModel model, CancellationToken ct)

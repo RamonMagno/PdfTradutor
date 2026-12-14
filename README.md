@@ -74,8 +74,8 @@ curl -X POST localhost:8080/ai/models -H "Authorization: Bearer $TOKEN" -H "Cont
 Conexões, modelos e o modelo padrão são de cada usuário; a tradução usa o modelo padrão de quem a enviou.
 
 As chaves são gravadas criptografadas; as chaves mestras ficam em `dados/.chaves`.
-Na primeira subida, se não houver conexão cadastrada, `LmStudio__Url` (docker-compose) vira a conexão
-"LM Studio" com o modelo `hy-mt3-7b` como padrão.
+Cada usuário cadastra as próprias conexões em **Modelos de IA**. Com a API no Docker, o LM Studio do computador
+fica em `http://host.docker.internal:1234` (não em `localhost`).
 
 ## Login
 
@@ -115,12 +115,15 @@ mapeados explicitamente num lugar só:
 
 | Contrato | Onde está o mapeamento |
 |---|---|
-| Tabelas e colunas do banco (`Traducoes`, `Trechos`...) | `Infrastructure/Persistence/AppDbContext.cs` |
+| Tabelas e colunas do banco (`traducao.Traducoes`, `traducao.Trechos`...) | `Infrastructure/Persistence/AppDbContext.cs` |
 | Valores de status (`NaFila`, `Concluido`...) no banco e na API | `Domain/Translations/StatusNames.cs` |
 | Rotas e JSON da API (`/traducoes`, `arquivo`, `itens`...) | `Api/Endpoints/TranslationEndpoints.cs`, `Application/Translations/TranslationDto.cs` |
 
 Mudar qualquer um deles exige uma migration ou atualizar o front (`apps/web/src/api.js`).
-O que é novo (rotas `/ai`, tabelas `AiConnections` e `AiModels`) já nasce em inglês.
+O que é novo (rotas `/ai`, tabelas `ia.AiConnections` e `ia.AiModels`) já nasce em inglês.
+
+Cada contexto tem o seu schema no Postgres: `traducao` (traduções e trechos) e `ia` (conexões e modelos).
+A migration `InitialSchema` foi recriada quando o banco recomeçou do zero: um banco de antes dela não é migrado.
 
 ## Padrões de código
 
@@ -154,6 +157,7 @@ docker compose up --build      # API + front + login em http://localhost:8080 (a
 dotnet test                    # testes
 cd apps/web && npm run dev     # front em modo dev em http://localhost:5173 (usa a API e o login do Docker)
 
-# nova migration
+# nova migration (defina antes Auth__Authority, Auth__ClientId, Auth__ClientSecret, Auth__Audience e ConnectionStrings__Db
+# com qualquer valor: o dotnet ef monta a API, que não sobe sem elas)
 cd apps/api && dotnet ef migrations add <Nome> -p PdfTranslator.Infrastructure -s PdfTranslator.Api -o Persistence/Migrations
 ```

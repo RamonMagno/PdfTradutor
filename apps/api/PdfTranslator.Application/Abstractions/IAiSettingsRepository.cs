@@ -9,14 +9,10 @@ namespace PdfTranslator.Application.Abstractions;
 public interface IAiSettingsRepository
 {
     Task<List<AiConnection>> ListConnectionsAsync(string ownerId, CancellationToken ct = default);
-    Task<bool> AnyConnectionAsync(CancellationToken ct = default);
     Task<AiConnection?> GetConnectionAsync(Guid id, CancellationToken ct = default);
     Task<List<AiModel>> ListModelsAsync(string ownerId, CancellationToken ct = default);
     Task<AiModel?> GetModelAsync(Guid id, CancellationToken ct = default);
     Task<AiModel?> GetDefaultModelAsync(string ownerId, CancellationToken ct = default);
-
-    /// <summary>Passa para o dono todas as conexões e modelos sem dono (de antes do login existir).</summary>
-    Task AdoptOrphansAsync(string ownerId, CancellationToken ct = default);
 
     void Add(AiConnection connection);
     void Add(AiModel model);
