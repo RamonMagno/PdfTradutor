@@ -1,4 +1,4 @@
-// Peças de interface usadas nas duas telas (Pedidos e Modelos de IA).
+// Peças de interface usadas nas telas (Traduções, Dublagens e Modelos de IA).
 
 // Ícones de traço em 24×24; o tamanho final vem do CSS.
 export const Icone = ({ children }) => (

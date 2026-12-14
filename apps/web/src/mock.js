@@ -1,4 +1,4 @@
-// Dados falsos da lista de pedidos, só no servidor de desenvolvimento: `npm run dev` e abra /?mock.
+// Dados falsos da lista de traduções, só no servidor de desenvolvimento: `npm run dev` e abra /?mock.
 // Imita a API: paginação por cursor, busca sem acento por palavras e idiomas, filtros e resumo.
 // Pausar, retomar e excluir mudam só a memória; recarregar a página volta tudo ao início.
 
@@ -64,7 +64,7 @@ export async function resumo(filtros = {}) {
 
 const achar = id => itens.find(t => t.id === id)
 
-// O pedido em tradução avança algumas páginas a cada consulta, para ver a barra andar.
+// A tradução em andamento avança algumas páginas a cada consulta, para ver a barra andar.
 export async function obter(id) {
   const t = achar(id)
   if (t.status === 'Traduzindo') {

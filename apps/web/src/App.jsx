@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import * as api from './api.js'
+import { desenharCapa } from './capaPdf.js'
 import ModelosIa from './Ia.jsx'
 import { Acao, ICONES, Icone } from './ui.jsx'
 
@@ -31,7 +32,7 @@ export default function App({ usuario }) {
   const [situacao, setSituacao] = useState('')
   const [idioma, setIdioma] = useState('')
   const [contagem, setContagem] = useState(null)
-  const pedido = useRef(0) // descarta respostas de filtros antigos que chegam atrasadas
+  const consulta = useRef(0) // descarta respostas de filtros antigos que chegam atrasadas
 
   useEffect(() => {
     const t = setTimeout(() => setBusca(texto.trim()), 300)
@@ -39,22 +40,22 @@ export default function App({ usuario }) {
   }, [texto])
 
   const carregar = useCallback(async cursor => {
-    const n = ++pedido.current
+    const n = ++consulta.current
     setCarregando(true)
     setErro(null)
     try {
       const r = await api.listar(cursor, { busca, situacao, idioma })
-      if (n !== pedido.current) return
+      if (n !== consulta.current) return
       setItens(prev => (cursor ? [...prev, ...r.itens] : r.itens))
       setProximo(r.proximo)
     } catch (e) {
-      if (n === pedido.current) setErro(e.message)
+      if (n === consulta.current) setErro(e.message)
     } finally {
-      if (n === pedido.current) setCarregando(false)
+      if (n === consulta.current) setCarregando(false)
     }
   }, [busca, situacao, idioma])
 
-  // A contagem ignora a situação escolhida: cada filtro mostra quantos pedidos tem.
+  // A contagem ignora a situação escolhida: cada filtro mostra quantas traduções tem.
   const contar = useCallback(() => api.resumo({ busca, idioma }).then(setContagem).catch(() => {}), [busca, idioma])
 
   useEffect(() => { carregar(null) }, [carregar])
@@ -66,11 +67,11 @@ export default function App({ usuario }) {
 
   const tela = useTela()
 
-  // Só os pedidos em andamento mudam sozinhos, e só a tela de Pedidos precisa deles: consulta cada um pelo detalhe.
-  // Com filtro de situação, um pedido que mudou de situação pode ter saído (ou outro entrado): recarrega a lista.
+  // Só as traduções em andamento mudam sozinhas, e só a tela de Traduções precisa delas: consulta cada uma pelo detalhe.
+  // Com filtro de situação, uma tradução que mudou de situação pode ter saído (ou outra entrado): recarrega a lista.
   const ativos = itens.filter(t => ATIVOS.includes(t.status)).map(t => `${t.id}:${t.status}`).join()
   useEffect(() => {
-    if (!ativos || tela !== 'pedidos') return
+    if (!ativos || tela !== 'traducoes') return
     const timer = setInterval(() => {
       for (const par of ativos.split(',')) {
         const [id, antes] = par.split(':')
@@ -84,7 +85,7 @@ export default function App({ usuario }) {
   // Fora da tela o polling para; ao voltar, a lista e a contagem podem estar velhas.
   const saiu = useRef(false)
   useEffect(() => {
-    if (tela !== 'pedidos') saiu.current = true
+    if (tela !== 'traducoes') saiu.current = true
     else if (saiu.current) { saiu.current = false; carregar(null); contar() }
   }, [tela])
 
@@ -96,26 +97,26 @@ export default function App({ usuario }) {
     <div className="app">
       <Lateral tela={tela} usuario={usuario} />
       <div className="conteudo">
-        <header className="topo-movel"><Logo /><div className="topo-acoes"><Tema /><Conta usuario={usuario} /></div></header>
+        <header className="topo-movel"><Logo /></header>
 
-        {tela === 'pedidos' && (
+        {tela === 'traducoes' && (
           <main aria-labelledby="titulo">
             <header className="cabecalho">
               <div>
-                <h1 id="titulo">Pedidos</h1>
+                <h1 id="titulo">Traduções</h1>
                 <p className="resumo" aria-live="polite">
                   {!contagem ? 'Carregando…' : <>
-                    <strong>{contagem.total}</strong> {contagem.total === 1 ? 'pedido' : 'pedidos'}{(busca || idioma) && ' encontrados'}
+                    <strong>{contagem.total}</strong> {contagem.total === 1 ? 'tradução' : 'traduções'}{(busca || idioma) && (contagem.total === 1 ? ' encontrada' : ' encontradas')}
                     {' · '}{por.Traduzindo} traduzindo · {por.NaFila} na fila
                   </>}
                 </p>
               </div>
             </header>
 
-            <div className="filtros" role="search" aria-label="Filtrar pedidos">
+            <div className="filtros" role="search" aria-label="Filtrar traduções">
               <label className="busca">
                 <Icone><path d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Zm5.3-2.2L21 21" /></Icone>
-                <span className="sr">Buscar pedidos</span>
+                <span className="sr">Buscar traduções</span>
                 <input type="search" value={texto} onChange={e => setTexto(e.target.value)} placeholder="Buscar por nome ou idioma" />
               </label>
               <label className="filtro-idioma">
@@ -135,18 +136,18 @@ export default function App({ usuario }) {
               </div>
             </div>
 
-            <section aria-label="Lista de pedidos">
-              {erro && <p className="aviso" role="alert">Não foi possível carregar os pedidos: {erro}</p>}
+            <section aria-label="Lista de traduções">
+              {erro && <p className="aviso" role="alert">Não foi possível carregar as traduções: {erro}</p>}
 
               {itens.length === 0 && !carregando && !erro && filtrando ? (
                 <div className="cartao vazio">
-                  <p><strong>Nenhum pedido encontrado.</strong></p>
+                  <p><strong>Nenhuma tradução encontrada.</strong></p>
                   <p>Nada combina com a busca e os filtros escolhidos. <button type="button" className="link" onClick={limpar}>Limpar filtros</button></p>
                 </div>
               ) : itens.length === 0 && !carregando && !erro ? (
                 <div className="cartao vazio">
-                  <p><strong>Nenhum pedido ainda.</strong></p>
-                  <p>Toque em <button type="button" className="link" onClick={abrirNovo}>Novo pedido</button>, escolha um PDF e o idioma de destino. A tradução entra na fila e aparece aqui com o progresso por página.</p>
+                  <p><strong>Nenhuma tradução ainda.</strong></p>
+                  <p>Toque em <button type="button" className="link" onClick={abrirNovo}>Nova tradução</button>, escolha um PDF e o idioma de destino. A tradução entra na fila e aparece aqui com o progresso por página.</p>
                 </div>
               ) : (
                 <ul className="livros">
@@ -171,23 +172,48 @@ export default function App({ usuario }) {
 
             <button type="button" className="fab" onClick={abrirNovo} aria-haspopup="dialog">
               <Icone><path d="M12 5v14M5 12h14" /></Icone>
-              <span className="fab-rotulo">Novo pedido</span>
+              <span className="fab-rotulo">Nova tradução</span>
             </button>
-            <NovoPedido ref={modal} onEnviado={t => { setItens(prev => [t, ...prev]); contar() }} />
+            <NovaTraducao ref={modal} onEnviado={t => { setItens(prev => [t, ...prev]); contar() }} />
           </main>
         )}
 
+        {tela === 'dublagens' && <Dublagens />}
         {tela === 'modelos' && <ModelosIa />}
       </div>
+      <Abas tela={tela} usuario={usuario} />
     </div>
   )
 }
 
+// Menu novo: uma entrada aqui. Ela aparece no grupo dela na lateral (desktop) e na folha Menu (celular);
+// com `aba`, vira também atalho na barra de baixo do celular, que mostra no máximo 3 para os rótulos caberem.
 const TELAS = [
-  { id: 'pedidos', nome: 'Pedidos', icone: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /> },
-  { id: 'modelos', nome: 'Modelos de IA', icone: <path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm3 4h4v4h-4z" /> },
+  { id: 'traducoes', nome: 'Traduções', grupo: 'Ferramentas', aba: true, icone: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" /> },
+  { id: 'dublagens', nome: 'Dublagens', grupo: 'Ferramentas', aba: true, icone: <path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Zm-7 9a7 7 0 0 0 14 0m-7 7v2" /> },
+  { id: 'modelos', nome: 'Modelos de IA', grupo: 'Configurações', icone: <path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M7 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm3 4h4v4h-4z" /> },
 ]
-const telaDoHash = () => TELAS.find(t => location.hash === `#/${t.id}`)?.id ?? 'pedidos'
+const GRUPOS = [...new Set(TELAS.map(t => t.grupo))]
+const ABAS = TELAS.filter(t => t.aba).slice(0, 3)
+const telaDoHash = () => TELAS.find(t => location.hash === `#/${t.id}`)?.id ?? 'traducoes'
+
+// Dublagens ainda não existe: a tela só avisa, para o menu já mostrar onde ela vai ficar.
+function Dublagens() {
+  return (
+    <main aria-labelledby="titulo">
+      <header className="cabecalho">
+        <div>
+          <h1 id="titulo">Dublagens</h1>
+          <p className="resumo">Em construção</p>
+        </div>
+      </header>
+      <div className="cartao vazio">
+        <p><strong>Ainda não dá para dublar por aqui.</strong></p>
+        <p>Esta área está sendo construída. Enquanto isso, seus PDFs continuam em <a href="#/traducoes">Traduções</a>.</p>
+      </div>
+    </main>
+  )
+}
 
 // Navegação por hash: sem roteador, e o voltar do navegador funciona.
 function useTela() {
@@ -251,35 +277,121 @@ function Logo() {
   )
 }
 
+// Os grupos de telas, iguais na lateral do desktop e na folha Menu do celular.
+function Navegacao({ tela, aoEscolher }) {
+  const id = useId()
+  return (
+    <div className="navegacao">
+      {GRUPOS.map((grupo, i) => (
+        <div key={grupo}>
+          <p className="grupo-nome" id={`${id}-${i}`}>{grupo}</p>
+          <ul className="menu" aria-labelledby={`${id}-${i}`}>
+            {TELAS.filter(t => t.grupo === grupo).map(t => (
+              <li key={t.id}>
+                <a href={`#/${t.id}`} aria-current={tela === t.id ? 'page' : undefined} onClick={aoEscolher}>
+                  <Icone>{t.icone}</Icone><span>{t.nome}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Lateral({ tela, usuario }) {
   return (
     <nav className="lateral" aria-label="Principal">
       <Logo />
-      <ul className="menu">
-        {TELAS.map(t => (
-          <li key={t.id}>
-            <a href={`#/${t.id}`} aria-current={tela === t.id ? 'page' : undefined}>
-              <Icone>{t.icone}</Icone><span>{t.nome}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-      <Tema />
-      <Conta usuario={usuario} />
+      <Navegacao tela={tela} />
+      <ContaLateral usuario={usuario} />
     </nav>
   )
 }
 
-// Quem entrou e o botão de sair: no pé do menu lateral e, no celular, na barra do topo.
-function Conta({ usuario }) {
+// Pé da lateral: quem entrou. Tema e Sair ficam no menu que ele abre (popover nativo: Esc e clique fora fecham).
+function ContaLateral({ usuario }) {
+  const id = useId()
+  return (
+    <div className="conta">
+      <button type="button" className="conta-btn" popoverTarget={id}>
+        <Identidade usuario={usuario} />
+        <Icone><path d="m8 9 4-4 4 4M8 15l4 4 4-4" /></Icone>
+        <span className="sr">Conta, tema e Sair</span>
+      </button>
+      <div id={id} popover="auto" className="conta-menu">
+        <AcoesConta />
+      </div>
+    </div>
+  )
+}
+
+// Celular: as telas com `aba` viram atalhos na barra de baixo; "Menu" abre a folha com todas as telas, a conta, o tema e Sair.
+function Abas({ tela, usuario }) {
+  const folha = useRef(null)
+  const fechar = () => folha.current.close()
+  const foraDasAbas = !ABAS.some(t => t.id === tela)
+  return (
+    <>
+      <nav className="abas" aria-label="Atalhos">
+        <ul>
+          {ABAS.map(t => (
+            <li key={t.id}>
+              <a className="aba" href={`#/${t.id}`} aria-current={tela === t.id ? 'page' : undefined}>
+                <Icone>{t.icone}</Icone><span>{t.nome}</span>
+              </a>
+            </li>
+          ))}
+          <li>
+            {/* Acende quando a tela atual só está no Menu (ex.: Modelos de IA), para mostrar onde a pessoa está. */}
+            <button type="button" className="aba" data-atual={foraDasAbas || undefined} aria-haspopup="dialog" onClick={() => folha.current.showModal()}>
+              <Icone><path d="M4 7h16M4 12h16M4 17h16" /></Icone><span>Menu</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+      <dialog ref={folha} className="modal folha-menu" aria-label="Menu" onClick={e => e.target === folha.current && fechar()}>
+        <div className="modal-corpo">
+          <header className="modal-topo">
+            <Identidade usuario={usuario} />
+            <button type="button" className="btn icone-btn" onClick={fechar}>
+              <Icone><path d="M6 6l12 12M18 6 6 18" /></Icone>
+              <span className="sr">Fechar</span>
+            </button>
+          </header>
+          <Navegacao tela={tela} aoEscolher={fechar} />
+          <AcoesConta />
+        </div>
+      </dialog>
+    </>
+  )
+}
+
+const iniciais = nome => nome.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(parte => parte[0]).join('').toUpperCase()
+
+function Identidade({ usuario }) {
+  const nome = usuario.nome ?? usuario.email ?? ''
+  return (
+    <span className="identidade">
+      <span className="avatar" aria-hidden="true">{iniciais(nome)}</span>
+      <span className="identidade-texto">
+        <span className="identidade-nome">{nome}</span>
+        {usuario.nome && usuario.email && <span className="identidade-email">{usuario.email}</span>}
+      </span>
+    </span>
+  )
+}
+
+function AcoesConta() {
   const [saindo, setSaindo] = useState(false)
   async function sair() {
     setSaindo(true)
     try { await api.sair() } catch { setSaindo(false) }
   }
   return (
-    <div className="conta">
-      <span className="conta-nome" title={usuario.email ?? undefined}>{usuario.nome ?? usuario.email}</span>
+    <div className="conta-acoes">
+      <Tema />
       <button type="button" className="sair" onClick={sair} disabled={saindo}>
         <Icone><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4m4 4H4" /></Icone>
         <span>Sair</span>
@@ -291,7 +403,7 @@ function Conta({ usuario }) {
 // O tema inicial é aplicado no index.html antes do React, para não piscar.
 function Tema() {
   const [tema, setTema] = useState(document.documentElement.dataset.tema)
-  // Há dois botões de tema (menu lateral e barra do celular): um avisa o outro.
+  // Há dois botões de tema (menu da conta no desktop e folha Menu no celular): um avisa o outro.
   useEffect(() => { const ouvir = e => setTema(e.detail); addEventListener('tema', ouvir); return () => removeEventListener('tema', ouvir) }, [])
   const escuro = tema === 'escuro'
   function alternar() {
@@ -311,14 +423,14 @@ function Tema() {
 
 // <dialog> nativo: showModal prende o foco, Esc fecha e o fundo fica inerte.
 // O clique fora fecha: o <dialog> não tem padding, então só o fundo acerta o próprio elemento.
-function NovoPedido({ ref, onEnviado }) {
+function NovaTraducao({ ref, onEnviado }) {
   const fechar = () => ref.current.close()
   return (
     <dialog ref={ref} className="modal" aria-labelledby="novo-titulo" onClick={e => e.target === ref.current && fechar()}>
       <div className="modal-corpo">
       <header className="modal-topo">
         <div>
-          <h2 id="novo-titulo">Novo pedido</h2>
+          <h2 id="novo-titulo">Nova tradução</h2>
           <p className="resumo">O PDF entra na fila e é traduzido uma página por vez.</p>
         </div>
         <button type="button" className="btn icone-btn" onClick={fechar}>
@@ -338,6 +450,7 @@ function Envio({ onEnviado }) {
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState(null)
   const input = useRef(null)
+  const previa = useCapaPdf(arquivo)
 
   async function enviar(e) {
     e.preventDefault()
@@ -359,6 +472,7 @@ function Envio({ onEnviado }) {
     <form className="envio" onSubmit={enviar}>
       <div className="grupo grupo-arquivo">
         <span className="rotulo" id="rotulo-arquivo">Arquivo PDF <em>(até 200 MB)</em></span>
+        {previa && <PreviaCapa previa={previa} />}
         <label className="arquivo">
           <input ref={input} type="file" accept="application/pdf,.pdf" aria-labelledby="rotulo-arquivo" onChange={e => setArquivo(e.target.files[0] ?? null)} />
           <span className={`nome${arquivo ? ' escolhido' : ''}`} aria-hidden="true">
@@ -381,6 +495,57 @@ function Envio({ onEnviado }) {
 }
 
 
+
+// Prévia da capa do arquivo escolhido: null sem arquivo, 'carregando', 'falhou' ou { url, paginas }.
+function useCapaPdf(arquivo) {
+  const [previa, setPrevia] = useState(null)
+  useEffect(() => {
+    if (!arquivo) {
+      setPrevia(null)
+      return
+    }
+    let cancelado = false
+    let url = null
+    setPrevia('carregando')
+    desenharCapa(arquivo)
+      .then(capa => {
+        url = capa.url
+        if (cancelado) URL.revokeObjectURL(url)
+        else setPrevia(capa)
+      })
+      .catch(erro => {
+        console.warn('Prévia da capa:', erro) // PDF protegido ou corrompido: o envio continua, a API valida
+        if (!cancelado) setPrevia('falhou')
+      })
+    return () => {
+      cancelado = true
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [arquivo])
+  return previa
+}
+
+// O mesmo visual da capa nos cartões da lista: a capa inteira sobre um fundo desfocado dela mesma.
+function PreviaCapa({ previa }) {
+  if (previa === 'carregando') return <div className="esqueleto" aria-hidden="true"><div className="capa previa" /></div>
+  if (previa === 'falhou') {
+    return (
+      <div className="capa previa">
+        <span className="capa-vazia">
+          <Icone><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Zm0 0v5h5" /></Icone>
+          <span>Sem prévia da capa</span>
+        </span>
+      </div>
+    )
+  }
+  return (
+    <div className="capa previa">
+      <img className="capa-fundo" src={previa.url} alt="" aria-hidden="true" />
+      <img className="capa-img" src={previa.url} alt="Capa do PDF escolhido" />
+      <span className="codigo">{previa.paginas} {previa.paginas === 1 ? 'pág.' : 'págs.'}</span>
+    </div>
+  )
+}
 
 function Livro({ t, onAtualizado, onExcluido }) {
   const [ocupado, setOcupado] = useState(false)

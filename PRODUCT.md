@@ -20,13 +20,14 @@ PdfTradutor traduz PDFs inteiros para português, inglês ou espanhol usando um 
 
 ## Operating Context
 
-Traduções levam muito tempo (páginas por minuto, não segundos). O usuário envia, sai, volta depois para ver o progresso e baixar. A tela não precisa mostrar o conteúdo traduzido do livro; basta a lista de pedidos e o download.
+Traduções levam muito tempo (páginas por minuto, não segundos). O usuário envia, sai, volta depois para ver o progresso e baixar. A tela não precisa mostrar o conteúdo traduzido do livro; basta a lista de traduções e o download.
 
 ## Capabilities and Constraints
 
-- Endpoints: enviar PDF (até 200 MB, idioma 1=pt, 2=en, 3=es), listar pedidos com paginação por cursor, detalhe, pausar (de NaFila/Traduzindo), retomar (de Pausado/Erro), baixar PDF (completo quando Concluido; parcial quando há páginas traduzidas).
+- Endpoints: enviar PDF (até 200 MB, idioma 1=pt, 2=en, 3=es), listar traduções com paginação por cursor, detalhe, pausar (de NaFila/Traduzindo), retomar (de Pausado/Erro), baixar PDF (completo quando Concluido; parcial quando há páginas traduzidas).
 - Status: NaFila, Traduzindo, Pausado, Concluido, Erro.
-- Sem autenticação; sem exclusão de pedidos.
+- Login pelo Keycloak; cada usuário vê só as próprias traduções e modelos de IA.
+- Dublagens: item de menu reservado, com aviso de "em construção".
 
 ## Product Principles
 

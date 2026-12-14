@@ -3,7 +3,7 @@
   "short_name": "PdfTradutor",
   "description": "Traduz livros em PDF mantendo o layout. Por ForgeLabs.",
   "lang": "pt-BR",
-  "start_url": "/#/pedidos",
+  "start_url": "/#/traducoes",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

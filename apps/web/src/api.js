@@ -56,7 +56,7 @@ export let enviar = function (arquivo, idioma) {
   return req('/traducoes', { method: 'POST', body: f })
 }
 
-// Modo de teste (só em `npm run dev`): /?mock troca as rotas de pedidos por dados falsos em memória (src/mock.js).
+// Modo de teste (só em `npm run dev`): /?mock troca as rotas de traduções por dados falsos em memória (src/mock.js).
 if (import.meta.env.DEV && new URLSearchParams(location.search).has('mock'))
   ({ eu, sair, listar, resumo, obter, pausar, retomar, iniciar, excluir, pdfUrl, capaUrl, enviar } = await import('./mock.js'))
 

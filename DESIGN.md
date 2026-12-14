@@ -129,7 +129,7 @@ This world replaced a loud timetable/goldenrod world the user rejected as exagge
 - Two-step radius: 14px on cards, 8px on controls, full pill on status and progress.
 - One typeface, Manrope variable, at 400-600 with tabular numerals everywhere.
 - Colour is tokens only; two themes swap the custom properties on `<html data-tema>`.
-- A side menu splits the app into Pedidos and Modelos de IA; on phones it becomes a bottom tab bar. A new order starts from a floating "+" button on Pedidos that opens a modal.
+- Navigation is one list of views in groups (Ferramentas: Traduções, Dublagens; Configurações: Modelos de IA), declared once in `TELAS` (App.jsx). Desktop shows every group in the side menu; phones show up to three views marked `aba` as bottom tabs plus a "Menu" tab that opens a sheet with every group, the account, the theme and Sair. A new view is one entry in `TELAS`; it never adds a tab unless marked. A new translation starts from a floating "+" button on Traduções that opens a modal. Dublagens is reserved: its view only says it is under construction.
 - Flat surfaces; depth comes from the fundo/superficie tonal step and the hairline.
 
 ## Colors
@@ -189,7 +189,7 @@ Claro declares `color-scheme: light`, Escuro `dark`. Every text pairing clears 4
 **Character:** One humanist-geometric sans at moderate weights; quiet and legible, with tabular numerals so page counts and times line up.
 
 ### Hierarchy
-- **Title** (600, 1.375rem, -0.01em, azul): the view title (Pedidos, Modelos de IA).
+- **Title** (600, 1.375rem, -0.01em, azul): the view title (Traduções, Dublagens, Modelos de IA).
 - **Title Small** (600, 1rem): card headings (Conexões). The logo wordmark is 600 at body size, with "por ForgeLabs" below it in 0.75rem gold.
 - **Body** (400, 0.9375rem, 1.5): default text, file names at 500.
 - **Body Small** (400, 0.875rem): summary line, page counts, timestamps, source language, footer, inline errors.
@@ -204,13 +204,13 @@ Claro declares `color-scheme: light`, Escuro `dark`. Every text pairing clears 4
 
 ## Layout
 
-A two-column shell: a 15rem side menu (surface, hairline on its right edge, sticky, full height) and a content column that fills the rest of the screen, padded `2rem clamp(1rem, 4vw, 2.5rem) 3rem`. The menu holds the ForgeLabs logo at the top, the two views in the middle and the theme toggle at the foot. Views are switched by hash (`#/pedidos`, `#/modelos`; anything else falls back to Pedidos), so the browser back button works. Each view opens with a header row: blue title and a quiet summary line left, its actions right, if any. On Pedidos the summary is the server-side count for the current search and language ("**3** pedidos · 1 traduzindo · 1 na fila"; "encontrados" when filtered), and below the header sits the filter bar: a search field (2.5rem, field fill, magnifier icon inset left, debounced 300ms) beside a 13rem "Todos os idiomas / Para …" select, then a row of status chips. There is no count at the end of the list. Below sits the order grid (Pedidos) or one card with the AI connections (Modelos de IA). On Pedidos, a floating accent button opens the Novo pedido modal: a 3.5rem-tall pill with a plus icon and "Novo pedido" in the bottom-right corner (`clamp(1rem, 3vw, 2rem)` from the edges), a 3.75rem icon-only circle above the tab bar on phones. The content keeps 7rem of bottom padding (10rem on phones) so the button never covers the last row. The order grid is `repeat(auto-fill, minmax(17rem, 1fr))` with a 1rem gap, followed, when there is a next cursor page, by a centred "Carregar mais antigos" button.
+A two-column shell: a 15rem side menu (surface, hairline on its right edge, sticky, full height) and a content column that fills the rest of the screen, padded `2rem clamp(1rem, 4vw, 2.5rem) 3rem`. The menu holds the ForgeLabs logo at the top, the view groups in the middle (quiet group name above each list) and the account at the foot. Views are switched by hash (`#/traducoes`, `#/dublagens`, `#/modelos`; anything else falls back to Traduções), so the browser back button works. Each view opens with a header row: blue title and a quiet summary line left, its actions right, if any. On Traduções the summary is the server-side count for the current search and language ("**3** traduções · 1 traduzindo · 1 na fila"; "encontrados" when filtered), and below the header sits the filter bar: a search field (2.5rem, field fill, magnifier icon inset left, debounced 300ms) beside a 13rem "Todos os idiomas / Para …" select, then a row of status chips. There is no count at the end of the list. Below sits the translation grid (Traduções) or one card with the AI connections (Modelos de IA). On Traduções, a floating accent button opens the Nova tradução modal: a 3.5rem-tall pill with a plus icon and "Nova tradução" in the bottom-right corner (`clamp(1rem, 3vw, 2rem)` from the edges), a 3.75rem icon-only circle above the tab bar on phones. The content keeps 7rem of bottom padding (10rem on phones) so the button never covers the last row. The order grid is `repeat(auto-fill, minmax(17rem, 1fr))` with a 1rem gap, followed, when there is a next cursor page, by a centred "Carregar mais antigos" button.
 
 Rhythm comes from xs 0.4rem (gaps between small controls), sm 0.6rem (form gaps, phone row gaps), md 1rem, lg 1.5rem (card inset) and xl 2.5rem (empty state).
 
 **List breakpoints:** none needed: the card grid reflows from one column on phones to as many 17rem columns as fit.
 
-**Phone (max-width 52rem):** the side menu becomes a fixed bottom tab bar (icon over a 0.75rem label, theme toggle icon-only at the end, safe-area padding) and the logo moves to the top of the content. Content padding tightens to 0.75rem with room for the bar below; cards to 1rem; header actions stretch to full width.
+**Phone (max-width 52rem):** the side menu is replaced by a fixed bottom tab bar (the `aba` views plus Menu, icon over a 0.75rem label, safe-area padding) and the logo moves to a top bar that holds nothing else. Content padding tightens to 0.75rem with room for the bar below; cards to 1rem; header actions stretch to full width.
 
 ## Elevation & Depth
 
@@ -238,10 +238,11 @@ Outlined and light-footed.
 - **Language code:** 1px strong-hairline outline, 6px radius, uppercase code type, min 2.25rem wide.
 - **Status pill:** dot plus word in the state's ink on an 11% tint of that ink. Queued shows a hollow dot; translating pulses its dot (1.6s, disabled under reduced motion).
 
-### Modal (Novo pedido)
+### Modal (Nova tradução)
 - Native `<dialog>` opened with `showModal()`: focus is trapped, Esc closes, the page behind is inert. A click on the backdrop closes it; the dialog has no padding so only the backdrop hits the element itself.
 - Surface, 1px hairline, 14px radius, `min(34rem, 100% - 2rem)` wide, body padded 1.25rem 1.5rem 1.5rem (1rem on phones).
-- Header: "Novo pedido" (title small) with a quiet summary line, and an icon-only close button. Form: every field has a visible quiet label above it (label small): "Arquivo PDF (até 200 MB)" over the file field (file icon in the accent, placeholder in quiet ink until a file is chosen), then "Traduzir para" over the language select (options read "Inglês (EN)") beside Enviar, and a quiet hint below: "O idioma do original é detectado sozinho." Opening focuses the file field; a successful send adds the order to the list and closes the modal.
+- Header: "Nova tradução" (title small) with a quiet summary line, and an icon-only close button. Form: every field has a visible quiet label above it (label small): "Arquivo PDF (até 200 MB)" over the file field (file icon in the accent, placeholder in quiet ink until a file is chosen), then "Traduzir para" over the language select (options read "Inglês (EN)") beside Enviar, and a quiet hint below: "O idioma do original é detectado sozinho." Opening focuses the file field; a successful send adds the order to the list and closes the modal.
+- Cover preview: once a file is chosen, a 2:1 strip appears between the label and the file field with the cover look of the list cards (the first page over a blurred copy of itself, 8px radius, hairline) and the page count in the top-left code chip ("269 págs."). It is drawn in the browser by pdf.js, loaded only on the first pick; while it renders the strip shimmers like the list skeleton; a PDF it cannot read shows the file icon and "Sem prévia da capa", and sending still works.
 - Enters with a 200ms fade and a 0.75rem rise (`@starting-style`); no motion under reduced motion.
 
 ### Cards / Containers
@@ -258,21 +259,27 @@ Outlined and light-footed.
 
 ### Navigation
 - **Side menu:** links with a 20px line icon (1.6 stroke, authored inline SVG) and a label, 0.55rem 0.75rem padding, 8px radius, quiet ink. Hover: ink text on a 5% ink wash. Current view (`aria-current="page"`): accent text at 600 on a 10% accent tint; no side bar.
-- **Theme toggle:** a menu-style button at the foot, "Tema escuro" with `aria-pressed`; a moon icon that turns gold when Escuro is on.
+- **Group name:** label-small (0.75rem, 600, quiet ink) above each list of views, sentence case, never uppercase.
+- **Account:** initials in a 2rem circle (azul ink on a 14% azul tint), name (600) over the e-mail (quiet, 0.75rem), both truncating. On desktop it is a button at the foot of the side menu (hairline above it, up-down chevron) that opens a native popover just above it, surface with a linha-forte hairline and 14px radius, holding the theme toggle and Sair as menu-style rows; Esc and a click outside close it.
+- **Theme toggle:** a menu-style button, "Tema escuro" with `aria-pressed`; a moon icon that turns gold when Escuro is on. It lives with Sair, under the account (desktop popover, phone Menu sheet).
 - **Logo:** the ForgeLabs mark, 30px: a gold outlined diamond around a dragon eye (almond iris in a fixed radial gradient #ffd76a → #f08a24 → #8a2d0c, dark rim #5a1e08, vertical slit pupil #1b0b04 with a small highlight). The pupil follows the pointer (up to 4.5 units sideways and 2 vertically, eased 120ms, clipped to the eye) and stays centred under `prefers-reduced-motion`. Beside it, "PdfTradutor" over "por ForgeLabs". The favicon (`apps/web/public/favicon.svg`) is the same eye on a navy diamond with a light-gold rim, so it reads on light and dark tabs.
 
+### Dublagens
+The view template with nothing to manage yet: header (blue title "Dublagens", summary "Em construção") and one empty-state card ("Ainda não dá para dublar por aqui." in ink 600, then a quiet line with a link back to Traduções). The tab uses a microphone icon.
+
 ### Modelos de IA
-Same template as Pedidos: header (blue title; summary "**1** conexão · 1 modelo · traduzindo com **hy-mt3-7b** (LM Studio)", or the missing-default warning in error ink once loading has finished), the filter bar (search across connection name, provider, URL and model names, filtered in the browser; provider chips with counts), a card grid, and a floating "+ Nova conexão" button.
+Same template as Traduções: header (blue title; summary "**1** conexão · 1 modelo · traduzindo com **hy-mt3-7b** (LM Studio)", or the missing-default warning in error ink once loading has finished), the filter bar (search across connection name, provider, URL and model names, filtered in the browser; provider chips with counts), a card grid, and a floating "+ Nova conexão" button.
 - **Connection row:** one full-width row per connection (surface, hairline, 14px radius). Header grid: seal | name over a meta line (provider when it differs · URL in blue · key status) | Editar conexão + icon-only Excluir. Below it the model rows (field-filled, 3.25rem min height: name and model id on the left; Padrão pill or Tornar padrão, Testar, icon-only Excluir on the right) and the add-model form on a matching grid (Modelo | Apelido | Adicionar, bottom-aligned). Every button in the card is 2rem high. Below 40rem the actions drop under the title and the form button spans the row.
-- **Modal:** the same dialog as Novo pedido, titled "Nova conexão" or "Editar "<nome>"", with Padrão da API, Nome, URL and Chave fields, Cancelar and the primary "Cadastrar conexão" / "Salvar". Opening focuses the first editable field; the form remounts on every opening so fields start clean.
+- **Modal:** the same dialog as Nova tradução, titled "Nova conexão" or "Editar "<nome>"", with Padrão da API, Nome, URL and Chave fields, Cancelar and the primary "Cadastrar conexão" / "Salvar". Opening focuses the first editable field; the form remounts on every opening so fields start clean.
 
 ### Mobile and installed app (below 52rem)
-- **Top bar:** sticky, translucent ground with a 12px blur and a hairline; logo left, round 44px theme button right; respects the top safe area.
-- **Tab bar:** fixed bottom, translucent surface with blur; each tab is an icon inside a pill (accent tint on the current tab) over a 0.75rem label; respects the bottom safe area. The theme toggle lives in the top bar, not in the tabs.
+- **Top bar:** sticky, translucent ground with a 12px blur and a hairline; the logo only; respects the top safe area.
+- **Tab bar:** fixed bottom, translucent surface with blur; at most three view tabs plus Menu (hamburger icon); each tab is an icon inside a pill (accent tint on the current tab) over a 0.75rem label; respects the bottom safe area. Menu lights up as current when the open view is not one of the tabs.
+- **Menu sheet:** the same bottom sheet as the modals: account header with a close button, hairline, the view groups (44px rows, current view tinted as on desktop), hairline, then Tema escuro and Sair side by side as outlined 44px buttons. Choosing a view closes it.
 - **Body:** 1rem side margins, 1.5rem title; status and provider chips sit on one line that scrolls sideways edge to edge; fields use 16px text so iOS does not zoom on focus.
 - **Touch:** on coarse pointers every button, field and icon button is at least 44px; chips 40px.
 - **Modal = bottom sheet:** full width, pinned to the bottom, 1.25rem top corners, a grab handle, slides up from below, scrolls inside up to 92% of the screen, primary buttons 48px.
-- **Installable:** `manifest.webmanifest` (standalone, portrait, starts at Pedidos, dragon-eye SVG icon); the `theme-color` meta follows the chosen theme.
+- **Installable:** `manifest.webmanifest` (standalone, portrait, starts at Traduções, dragon-eye SVG icon); the `theme-color` meta follows the chosen theme.
 
 ### Loading
 - **Boot splash** (in `index.html`, replaced when React mounts): the dragon-eye favicon at 3.5rem pulsing gently, over "Carregando PdfTradutor…" on the theme's ground; no pulse under reduced motion.
@@ -280,7 +287,7 @@ Same template as Pedidos: header (blue title; summary "**1** conexão · 1 model
 
 ### Filter chips
 - Pill buttons (2rem tall, 0.75rem padding, strong hairline, label small) with `aria-pressed`: Todos, then one per status with its status-ink dot (static, no pulse) and a count badge (0.75rem, 12% tint of the text colour). The pressed chip takes the accent: accent text at 600, accent border, 10% accent fill. A status with zero orders is disabled at 45% opacity unless it is the one selected. Single choice; Todos clears it.
-- Empty result with filters active: a card "Nenhum pedido encontrado." with a "Limpar filtros" link button.
+- Empty result with filters active: a card "Nenhuma tradução encontrada." with a "Limpar filtros" link button.
 
 ### Order Card (signature)
 One card per order, in the order grid. Surface, 1px hairline, 14px radius, clipped.

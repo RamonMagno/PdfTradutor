@@ -113,7 +113,7 @@ export default function ModelosIa() {
         <span className="fab-rotulo">Nova conexão</span>
       </button>
 
-      {/* Mesmo <dialog> do Novo pedido: showModal prende o foco, Esc fecha, clique fora fecha. */}
+      {/* Mesmo <dialog> da Nova tradução: showModal prende o foco, Esc fecha, clique fora fecha. */}
       <dialog ref={modal} className="modal" aria-labelledby="conexao-titulo" onClick={e => e.target === modal.current && fechar()}>
         <div className="modal-corpo">
           <header className="modal-topo">
