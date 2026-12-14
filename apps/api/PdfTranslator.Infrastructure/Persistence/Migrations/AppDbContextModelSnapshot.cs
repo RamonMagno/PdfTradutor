@@ -39,6 +39,10 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("ProtectedApiKey")
                         .HasColumnType("text");
 
@@ -48,7 +52,9 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AiConnections");
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("AiConnections", "ia");
                 });
 
             modelBuilder.Entity("PdfTranslator.Domain.Ai.AiModel", b =>
@@ -74,11 +80,17 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("ConnectionId");
 
-                    b.ToTable("AiModels");
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("AiModels", "ia");
                 });
 
             modelBuilder.Entity("PdfTranslator.Domain.Translations.Segment", b =>
@@ -107,7 +119,7 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
                     b.HasKey("TranslationId", "Page", "Index")
                         .HasName("PK_Trechos");
 
-                    b.ToTable("Trechos", (string)null);
+                    b.ToTable("Trechos", "traducao");
                 });
 
             modelBuilder.Entity("PdfTranslator.Domain.Translations.Translation", b =>
@@ -128,6 +140,11 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("Arquivo");
+
+                    b.Property<string>("OwnerId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("Dono");
 
                     b.Property<DateTime?>("PrioritizedAt")
                         .HasColumnType("timestamp with time zone")
@@ -166,7 +183,9 @@ namespace PdfTranslator.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Traducoes", (string)null);
+                    b.HasIndex("OwnerId");
+
+                    b.ToTable("Traducoes", "traducao");
                 });
 
             modelBuilder.Entity("PdfTranslator.Domain.Ai.AiModel", b =>

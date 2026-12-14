@@ -3,8 +3,15 @@ using PdfTranslator.Domain.Ai;
 
 namespace PdfTranslator.Application.Ai;
 
-/// <summary>Cadastro de conexões e modelos de IA, escolha do modelo padrão e criação do cliente que conversa com ele.</summary>
-public class AiSettingsService(IAiSettingsRepository repository, ISecretProtector secretProtector, IAiClientFactory clientFactory)
+/// <summary>
+/// Cadastro de conexões e modelos de IA, escolha do modelo padrão e criação do cliente que conversa com ele.
+/// Cada usuário tem as próprias conexões, modelos e modelo padrão; o worker pede o cliente pelo dono da tradução.
+/// </summary>
+public class AiSettingsService(
+    IAiSettingsRepository repository,
+    ISecretProtector secretProtector,
+    IAiClientFactory clientFactory,
+    ICurrentUser currentUser)
 {
     public static IEnumerable<AiProviderDto> Providers() =>
         Enum.GetValues<AiProvider>().Select(provider => new AiProviderDto(
@@ -16,13 +23,18 @@ public class AiSettingsService(IAiSettingsRepository repository, ISecretProtecto
 
     public async Task<List<AiConnectionDto>> ListConnectionsAsync(CancellationToken ct = default)
     {
-        var connections = await repository.ListConnectionsAsync(ct);
+        var connections = await repository.ListConnectionsAsync(currentUser.Id, ct);
         return connections.Select(AiConnectionDto.From).ToList();
     }
 
     public async Task<AiConnectionDto> CreateConnectionAsync(SaveAiConnectionRequest request, CancellationToken ct = default)
     {
-        var connection = new AiConnection(request.Name, request.Provider, request.BaseUrl, ProtectApiKey(request.ApiKey));
+        var connection = new AiConnection(
+            currentUser.Id,
+            request.Name,
+            request.Provider,
+            request.BaseUrl,
+            ProtectApiKey(request.ApiKey));
         repository.Add(connection);
         await repository.SaveAsync(ct);
         return AiConnectionDto.From(connection);
@@ -57,19 +69,19 @@ public class AiSettingsService(IAiSettingsRepository repository, ISecretProtecto
 
     public async Task<List<AiModelDto>> ListModelsAsync(CancellationToken ct = default)
     {
-        var models = await repository.ListModelsAsync(ct);
+        var models = await repository.ListModelsAsync(currentUser.Id, ct);
         return models.Select(AiModelDto.From).ToList();
     }
 
     public async Task<AiModelDto> CreateModelAsync(SaveAiModelRequest request, CancellationToken ct = default)
     {
-        await LoadConnectionAsync(request.ConnectionId, ct); // 404 se a conexão não existe
+        await LoadConnectionAsync(request.ConnectionId, ct); // 404 se a conexão não existe ou é de outro usuário
 
-        var model = new AiModel(request.ConnectionId, request.Name ?? "", request.ModelId);
+        var model = new AiModel(currentUser.Id, request.ConnectionId, request.Name ?? "", request.ModelId);
         repository.Add(model);
 
         // O primeiro modelo cadastrado vira padrão, para a tradução já funcionar.
-        bool hasNoDefaultModel = await repository.GetDefaultModelAsync(ct) == null;
+        bool hasNoDefaultModel = await repository.GetDefaultModelAsync(currentUser.Id, ct) == null;
         if (request.IsDefault || hasNoDefaultModel)
         {
             await MakeDefaultAsync(model, ct);
@@ -128,52 +140,27 @@ public class AiSettingsService(IAiSettingsRepository repository, ISecretProtecto
         }
     }
 
-    /// <summary>Cliente do modelo padrão (o que o worker usa para traduzir).</summary>
-    public async Task<IAiClient> CreateDefaultClientAsync(CancellationToken ct = default)
+    /// <summary>Cliente do modelo padrão do dono (o que o worker usa para traduzir as traduções dele).</summary>
+    public async Task<IAiClient> CreateDefaultClientAsync(string ownerId, CancellationToken ct = default)
     {
-        var defaultModel = await repository.GetDefaultModelAsync(ct)
+        var defaultModel = await repository.GetDefaultModelAsync(ownerId, ct)
             ?? throw new InvalidOperationException(
                 "Nenhum modelo de IA padrão cadastrado. Cadastre uma conexão e um modelo em /ai e retome a tradução.");
         return await CreateClientAsync(defaultModel, ct);
     }
 
-    /// <summary>
-    /// Na primeira inicialização após a criação deste cadastro, transforma a configuração antiga (LmStudio:Url)
-    /// em conexão + modelo padrão, para a instalação existente continuar traduzindo sem configurar nada.
-    /// </summary>
-    public async Task ImportLegacyLmStudioAsync(string? url, string modelId, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            return;
-        }
-
-        var existingConnections = await repository.ListConnectionsAsync(ct);
-        if (existingConnections.Count > 0)
-        {
-            return;
-        }
-
-        var connection = new AiConnection("LM Studio", AiProvider.LmStudio, url, protectedApiKey: null);
-        repository.Add(connection);
-
-        var model = new AiModel(connection.Id, name: modelId, modelId);
-        model.SetDefault(true);
-        repository.Add(model);
-
-        await repository.SaveAsync(ct);
-    }
-
+    // Não confere o dono: o modelo já foi conferido (ou veio do dono da tradução) e a conexão é sempre do mesmo dono.
     async Task<IAiClient> CreateClientAsync(AiModel model, CancellationToken ct)
     {
-        var connection = await LoadConnectionAsync(model.ConnectionId, ct);
+        var connection = await repository.GetConnectionAsync(model.ConnectionId, ct)
+            ?? throw new NotFoundException("Conexão de IA não encontrada.");
         string? apiKey = connection.ProtectedApiKey == null ? null : secretProtector.Unprotect(connection.ProtectedApiKey);
         return clientFactory.Create(connection.Provider, connection.EffectiveBaseUrl, apiKey, model.ModelId);
     }
 
     async Task MakeDefaultAsync(AiModel newDefault, CancellationToken ct)
     {
-        foreach (var model in await repository.ListModelsAsync(ct))
+        foreach (var model in await repository.ListModelsAsync(newDefault.OwnerId, ct))
         {
             model.SetDefault(false);
         }
@@ -184,9 +171,26 @@ public class AiSettingsService(IAiSettingsRepository repository, ISecretProtecto
     string? ProtectApiKey(string? apiKey) =>
         string.IsNullOrWhiteSpace(apiKey) ? null : secretProtector.Protect(apiKey.Trim());
 
-    async Task<AiConnection> LoadConnectionAsync(Guid id, CancellationToken ct) =>
-        await repository.GetConnectionAsync(id, ct) ?? throw new NotFoundException("Conexão de IA não encontrada.");
+    // Recurso de outro usuário também dá 404, para não revelar que existe.
+    async Task<AiConnection> LoadConnectionAsync(Guid id, CancellationToken ct)
+    {
+        var connection = await repository.GetConnectionAsync(id, ct);
+        if (connection == null || connection.OwnerId != currentUser.Id)
+        {
+            throw new NotFoundException("Conexão de IA não encontrada.");
+        }
 
-    async Task<AiModel> LoadModelAsync(Guid id, CancellationToken ct) =>
-        await repository.GetModelAsync(id, ct) ?? throw new NotFoundException("Modelo de IA não encontrado.");
+        return connection;
+    }
+
+    async Task<AiModel> LoadModelAsync(Guid id, CancellationToken ct)
+    {
+        var model = await repository.GetModelAsync(id, ct);
+        if (model == null || model.OwnerId != currentUser.Id)
+        {
+            throw new NotFoundException("Modelo de IA não encontrado.");
+        }
+
+        return model;
+    }
 }
