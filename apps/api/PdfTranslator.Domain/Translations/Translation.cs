@@ -12,8 +12,6 @@ namespace PdfTranslator.Domain.Translations;
 public class Translation
 {
     public Guid Id { get; private set; } = Guid.NewGuid();
-    /// <summary>Quem pediu: o `sub` do usuário no provedor de identidade. "" = dado antigo, ainda sem dono.</summary>
-    public string OwnerId { get; private set; } = "";
     public string FileName { get; private set; } = "";
     public string TargetLanguage { get; private set; } = ""; // pt | en | es
     public string? SourceLanguage { get; private set; }
@@ -29,9 +27,8 @@ public class Translation
 
     private Translation() { } // EF
 
-    public Translation(string ownerId, string fileName, string targetLanguage)
+    public Translation(string fileName, string targetLanguage)
     {
-        OwnerId = ownerId;
         FileName = fileName;
         TargetLanguage = targetLanguage;
     }

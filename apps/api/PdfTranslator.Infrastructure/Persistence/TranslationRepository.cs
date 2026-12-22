@@ -12,13 +12,12 @@ public class TranslationRepository(AppDbContext dbContext) : ITranslationReposit
         dbContext.Translations.FirstOrDefaultAsync(translation => translation.Id == id, ct);
 
     public Task<List<Translation>> ListAsync(
-        string ownerId,
         TranslationFilter filter,
         TranslationCursor? after,
         int count,
         CancellationToken ct)
     {
-        var query = Filtered(ownerId, filter);
+        var query = Filtered(filter);
         if (after != null)
         {
             var afterCreatedAt = after.CreatedAt;
@@ -35,9 +34,9 @@ public class TranslationRepository(AppDbContext dbContext) : ITranslationReposit
             .ToListAsync(ct);
     }
 
-    public async Task<Dictionary<TranslationStatus, int>> CountByStatusAsync(string ownerId, TranslationFilter filter, CancellationToken ct)
+    public async Task<Dictionary<TranslationStatus, int>> CountByStatusAsync(TranslationFilter filter, CancellationToken ct)
     {
-        var counts = await Filtered(ownerId, filter)
+        var counts = await Filtered(filter)
             .GroupBy(translation => translation.Status)
             .Select(group => new { Status = group.Key, Count = group.Count() })
             .ToListAsync(ct);
@@ -47,11 +46,9 @@ public class TranslationRepository(AppDbContext dbContext) : ITranslationReposit
 
     // Cada palavra da busca precisa casar (E): no nome do arquivo, sem acento e sem diferenciar maiúsculas (unaccent + ILIKE),
     // ou, se for um idioma, no idioma de origem ou de destino.
-    IQueryable<Translation> Filtered(string ownerId, TranslationFilter filter)
+    IQueryable<Translation> Filtered(TranslationFilter filter)
     {
-        var query = dbContext.Translations
-            .AsNoTracking()
-            .Where(translation => translation.OwnerId == ownerId);
+        var query = dbContext.Translations.AsNoTracking();
 
         if (filter.Statuses.Count > 0)
         {

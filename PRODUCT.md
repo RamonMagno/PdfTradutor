@@ -26,7 +26,7 @@ Traduções levam muito tempo (páginas por minuto, não segundos). O usuário e
 
 - Endpoints: enviar PDF (até 200 MB, idioma 1=pt, 2=en, 3=es), listar traduções com paginação por cursor, detalhe, pausar (de NaFila/Traduzindo), retomar (de Pausado/Erro), baixar PDF (completo quando Concluido; parcial quando há páginas traduzidas).
 - Status: NaFila, Traduzindo, Pausado, Concluido, Erro.
-- Login pelo Keycloak; cada usuário vê só as próprias traduções e modelos de IA.
+- Sem login nem perfis: é self-hosted e roda com recursos locais; quem abre o app vê e mexe em tudo.
 - Dublagens: item de menu reservado, com aviso de "em construção".
 
 ## Product Principles

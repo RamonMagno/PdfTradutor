@@ -6,9 +6,8 @@ namespace PdfTranslator.Infrastructure.Persistence;
 
 public class AiSettingsRepository(AppDbContext dbContext) : IAiSettingsRepository
 {
-    public Task<List<AiConnection>> ListConnectionsAsync(string ownerId, CancellationToken ct) =>
+    public Task<List<AiConnection>> ListConnectionsAsync(CancellationToken ct) =>
         dbContext.AiConnections
-            .Where(connection => connection.OwnerId == ownerId)
             .OrderBy(connection => connection.Name)
             .ToListAsync(ct);
 
@@ -16,17 +15,16 @@ public class AiSettingsRepository(AppDbContext dbContext) : IAiSettingsRepositor
     public Task<AiConnection?> GetConnectionAsync(Guid id, CancellationToken ct) =>
         dbContext.AiConnections.FirstOrDefaultAsync(connection => connection.Id == id, ct);
 
-    public Task<List<AiModel>> ListModelsAsync(string ownerId, CancellationToken ct) =>
+    public Task<List<AiModel>> ListModelsAsync(CancellationToken ct) =>
         dbContext.AiModels
-            .Where(model => model.OwnerId == ownerId)
             .OrderBy(model => model.Name)
             .ToListAsync(ct);
 
     public Task<AiModel?> GetModelAsync(Guid id, CancellationToken ct) =>
         dbContext.AiModels.FirstOrDefaultAsync(model => model.Id == id, ct);
 
-    public Task<AiModel?> GetDefaultModelAsync(string ownerId, CancellationToken ct) =>
-        dbContext.AiModels.FirstOrDefaultAsync(model => model.OwnerId == ownerId && model.IsDefault, ct);
+    public Task<AiModel?> GetDefaultModelAsync(CancellationToken ct) =>
+        dbContext.AiModels.FirstOrDefaultAsync(model => model.IsDefault, ct);
 
     public void Add(AiConnection connection) => dbContext.AiConnections.Add(connection);
 

@@ -4,15 +4,14 @@ namespace PdfTranslator.Application.Abstractions;
 
 /// <summary>
 /// Persistência de conexões e modelos de IA. SaveAsync grava tudo que foi alterado (unit of work).
-/// As listas são de um dono; Get* por id não filtram, quem chama confere o OwnerId.
 /// </summary>
 public interface IAiSettingsRepository
 {
-    Task<List<AiConnection>> ListConnectionsAsync(string ownerId, CancellationToken ct = default);
+    Task<List<AiConnection>> ListConnectionsAsync(CancellationToken ct = default);
     Task<AiConnection?> GetConnectionAsync(Guid id, CancellationToken ct = default);
-    Task<List<AiModel>> ListModelsAsync(string ownerId, CancellationToken ct = default);
+    Task<List<AiModel>> ListModelsAsync(CancellationToken ct = default);
     Task<AiModel?> GetModelAsync(Guid id, CancellationToken ct = default);
-    Task<AiModel?> GetDefaultModelAsync(string ownerId, CancellationToken ct = default);
+    Task<AiModel?> GetDefaultModelAsync(CancellationToken ct = default);
 
     void Add(AiConnection connection);
     void Add(AiModel model);
