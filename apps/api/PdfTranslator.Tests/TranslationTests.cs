@@ -12,7 +12,7 @@ public class TranslationTests
     [Fact]
     public void Allowed_lifecycle()
     {
-        var translation = new Translation("usuario-a", "a.pdf", "en");
+        var translation = new Translation("a.pdf", "en");
 
         translation.Start();
         translation.Pause();
@@ -26,7 +26,7 @@ public class TranslationTests
     [Fact]
     public void Invalid_transitions_are_rejected()
     {
-        var translation = new Translation("usuario-a", "a.pdf", "en");
+        var translation = new Translation("a.pdf", "en");
         Assert.Throws<DomainException>(translation.Resume);   // Queued não retoma
         Assert.Throws<DomainException>(translation.Complete); // nem conclui sem iniciar
 
@@ -38,7 +38,7 @@ public class TranslationTests
     [Fact]
     public void Only_queued_translation_can_be_prioritized_and_pause_drops_priority()
     {
-        var translation = new Translation("usuario-a", "a.pdf", "en");
+        var translation = new Translation("a.pdf", "en");
         translation.Prioritize();
         Assert.NotNull(translation.PrioritizedAt);
         Assert.Equal(TranslationStatus.Queued, translation.Status);
@@ -66,7 +66,7 @@ public class TranslationTests
     [Fact]
     public void Cursor_round_trip_and_invalid_input()
     {
-        var translation = new Translation("usuario-a", "a.pdf", "en");
+        var translation = new Translation("a.pdf", "en");
         var cursor = TranslationCursor.From(translation);
 
         Assert.Equal(cursor, TranslationCursor.Parse(cursor.ToString()));

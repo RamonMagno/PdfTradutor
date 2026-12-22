@@ -4,8 +4,6 @@ namespace PdfTranslator.Domain.Ai;
 public class AiConnection
 {
     public Guid Id { get; private set; } = Guid.NewGuid();
-    /// <summary>O `sub` do dono. "" = sem dono (instalação antiga).</summary>
-    public string OwnerId { get; private set; } = "";
     public string Name { get; private set; } = "";
     public AiProvider Provider { get; private set; }
     public string? BaseUrl { get; private set; }
@@ -15,9 +13,8 @@ public class AiConnection
 
     private AiConnection() { } // EF
 
-    public AiConnection(string ownerId, string name, AiProvider provider, string? baseUrl, string? protectedApiKey)
+    public AiConnection(string name, AiProvider provider, string? baseUrl, string? protectedApiKey)
     {
-        OwnerId = ownerId;
         Provider = provider;
         Update(name, baseUrl);
         SetApiKey(protectedApiKey);

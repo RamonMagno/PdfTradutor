@@ -22,7 +22,7 @@ const ATIVOS =['NaFila', 'Traduzindo']
 const POLL_MS = 4000
 const dataHora = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
-export default function App({ usuario }) {
+export default function App() {
   const [itens, setItens] = useState([])
   const [proximo, setProximo] = useState(null)
   const [carregando, setCarregando] = useState(true)
@@ -95,7 +95,7 @@ export default function App({ usuario }) {
 
   return (
     <div className="app">
-      <Lateral tela={tela} usuario={usuario} />
+      <Lateral tela={tela} />
       <div className="conteudo">
         <header className="topo-movel"><Logo /></header>
 
@@ -181,7 +181,7 @@ export default function App({ usuario }) {
         {tela === 'dublagens' && <Dublagens />}
         {tela === 'modelos' && <ModelosIa />}
       </div>
-      <Abas tela={tela} usuario={usuario} />
+      <Abas tela={tela} />
     </div>
   )
 }
@@ -300,35 +300,18 @@ function Navegacao({ tela, aoEscolher }) {
   )
 }
 
-function Lateral({ tela, usuario }) {
+function Lateral({ tela }) {
   return (
     <nav className="lateral" aria-label="Principal">
       <Logo />
       <Navegacao tela={tela} />
-      <ContaLateral usuario={usuario} />
+      <div className="pe-menu"><Tema /></div>
     </nav>
   )
 }
 
-// Pé da lateral: quem entrou. Tema e Sair ficam no menu que ele abre (popover nativo: Esc e clique fora fecham).
-function ContaLateral({ usuario }) {
-  const id = useId()
-  return (
-    <div className="conta">
-      <button type="button" className="conta-btn" popoverTarget={id}>
-        <Identidade usuario={usuario} />
-        <Icone><path d="m8 9 4-4 4 4M8 15l4 4 4-4" /></Icone>
-        <span className="sr">Conta, tema e Sair</span>
-      </button>
-      <div id={id} popover="auto" className="conta-menu">
-        <AcoesConta />
-      </div>
-    </div>
-  )
-}
-
-// Celular: as telas com `aba` viram atalhos na barra de baixo; "Menu" abre a folha com todas as telas, a conta, o tema e Sair.
-function Abas({ tela, usuario }) {
+// Celular: as telas com `aba` viram atalhos na barra de baixo; "Menu" abre a folha com todas as telas e o tema.
+function Abas({ tela }) {
   const folha = useRef(null)
   const fechar = () => folha.current.close()
   const foraDasAbas = !ABAS.some(t => t.id === tela)
@@ -354,56 +337,24 @@ function Abas({ tela, usuario }) {
       <dialog ref={folha} className="modal folha-menu" aria-label="Menu" onClick={e => e.target === folha.current && fechar()}>
         <div className="modal-corpo">
           <header className="modal-topo">
-            <Identidade usuario={usuario} />
+            <h2>Menu</h2>
             <button type="button" className="btn icone-btn" onClick={fechar}>
               <Icone><path d="M6 6l12 12M18 6 6 18" /></Icone>
               <span className="sr">Fechar</span>
             </button>
           </header>
           <Navegacao tela={tela} aoEscolher={fechar} />
-          <AcoesConta />
+          <div className="pe-menu"><Tema /></div>
         </div>
       </dialog>
     </>
   )
 }
 
-const iniciais = nome => nome.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(parte => parte[0]).join('').toUpperCase()
-
-function Identidade({ usuario }) {
-  const nome = usuario.nome ?? usuario.email ?? ''
-  return (
-    <span className="identidade">
-      <span className="avatar" aria-hidden="true">{iniciais(nome)}</span>
-      <span className="identidade-texto">
-        <span className="identidade-nome">{nome}</span>
-        {usuario.nome && usuario.email && <span className="identidade-email">{usuario.email}</span>}
-      </span>
-    </span>
-  )
-}
-
-function AcoesConta() {
-  const [saindo, setSaindo] = useState(false)
-  async function sair() {
-    setSaindo(true)
-    try { await api.sair() } catch { setSaindo(false) }
-  }
-  return (
-    <div className="conta-acoes">
-      <Tema />
-      <button type="button" className="sair" onClick={sair} disabled={saindo}>
-        <Icone><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4m4 4H4" /></Icone>
-        <span>Sair</span>
-      </button>
-    </div>
-  )
-}
-
 // O tema inicial é aplicado no index.html antes do React, para não piscar.
 function Tema() {
   const [tema, setTema] = useState(document.documentElement.dataset.tema)
-  // Há dois botões de tema (menu da conta no desktop e folha Menu no celular): um avisa o outro.
+  // Há dois botões de tema (lateral no desktop e folha Menu no celular): um avisa o outro.
   useEffect(() => { const ouvir = e => setTema(e.detail); addEventListener('tema', ouvir); return () => removeEventListener('tema', ouvir) }, [])
   const escuro = tema === 'escuro'
   function alternar() {

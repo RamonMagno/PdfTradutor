@@ -129,7 +129,7 @@ This world replaced a loud timetable/goldenrod world the user rejected as exagge
 - Two-step radius: 14px on cards, 8px on controls, full pill on status and progress.
 - One typeface, Manrope variable, at 400-600 with tabular numerals everywhere.
 - Colour is tokens only; two themes swap the custom properties on `<html data-tema>`.
-- Navigation is one list of views in groups (Ferramentas: Traduções, Dublagens; Configurações: Modelos de IA), declared once in `TELAS` (App.jsx). Desktop shows every group in the side menu; phones show up to three views marked `aba` as bottom tabs plus a "Menu" tab that opens a sheet with every group, the account, the theme and Sair. A new view is one entry in `TELAS`; it never adds a tab unless marked. A new translation starts from a floating "+" button on Traduções that opens a modal. Dublagens is reserved: its view only says it is under construction.
+- Navigation is one list of views in groups (Ferramentas: Traduções, Dublagens; Configurações: Modelos de IA), declared once in `TELAS` (App.jsx). Desktop shows every group in the side menu; phones show up to three views marked `aba` as bottom tabs plus a "Menu" tab that opens a sheet with every group and the theme. A new view is one entry in `TELAS`; it never adds a tab unless marked. A new translation starts from a floating "+" button on Traduções that opens a modal. Dublagens is reserved: its view only says it is under construction.
 - Flat surfaces; depth comes from the fundo/superficie tonal step and the hairline.
 
 ## Colors
@@ -260,8 +260,7 @@ Outlined and light-footed.
 ### Navigation
 - **Side menu:** links with a 20px line icon (1.6 stroke, authored inline SVG) and a label, 0.55rem 0.75rem padding, 8px radius, quiet ink. Hover: ink text on a 5% ink wash. Current view (`aria-current="page"`): accent text at 600 on a 10% accent tint; no side bar.
 - **Group name:** label-small (0.75rem, 600, quiet ink) above each list of views, sentence case, never uppercase.
-- **Account:** initials in a 2rem circle (azul ink on a 14% azul tint), name (600) over the e-mail (quiet, 0.75rem), both truncating. On desktop it is a button at the foot of the side menu (hairline above it, up-down chevron) that opens a native popover just above it, surface with a linha-forte hairline and 14px radius, holding the theme toggle and Sair as menu-style rows; Esc and a click outside close it.
-- **Theme toggle:** a menu-style button, "Tema escuro" with `aria-pressed`; a moon icon that turns gold when Escuro is on. It lives with Sair, under the account (desktop popover, phone Menu sheet).
+- **Theme toggle:** a menu-style button, "Tema escuro" with `aria-pressed`; a moon icon that turns gold when Escuro is on. It sits at the foot of the side menu (hairline above it) and of the phone Menu sheet. There is no account or Sair: the app has no login.
 - **Logo:** the ForgeLabs mark, 30px: a gold outlined diamond around a dragon eye (almond iris in a fixed radial gradient #ffd76a → #f08a24 → #8a2d0c, dark rim #5a1e08, vertical slit pupil #1b0b04 with a small highlight). The pupil follows the pointer (up to 4.5 units sideways and 2 vertically, eased 120ms, clipped to the eye) and stays centred under `prefers-reduced-motion`. Beside it, "PdfTradutor" over "por ForgeLabs". The favicon (`apps/web/public/favicon.svg`) is the same eye on a navy diamond with a light-gold rim, so it reads on light and dark tabs.
 
 ### Dublagens
@@ -275,7 +274,7 @@ Same template as Traduções: header (blue title; summary "**1** conexão · 1 m
 ### Mobile and installed app (below 52rem)
 - **Top bar:** sticky, translucent ground with a 12px blur and a hairline; the logo only; respects the top safe area.
 - **Tab bar:** fixed bottom, translucent surface with blur; at most three view tabs plus Menu (hamburger icon); each tab is an icon inside a pill (accent tint on the current tab) over a 0.75rem label; respects the bottom safe area. Menu lights up as current when the open view is not one of the tabs.
-- **Menu sheet:** the same bottom sheet as the modals: account header with a close button, hairline, the view groups (44px rows, current view tinted as on desktop), hairline, then Tema escuro and Sair side by side as outlined 44px buttons. Choosing a view closes it.
+- **Menu sheet:** the same bottom sheet as the modals: "Menu" header with a close button, hairline, the view groups (44px rows, current view tinted as on desktop), hairline, then Tema escuro as an outlined 44px button. Choosing a view closes it.
 - **Body:** 1rem side margins, 1.5rem title; status and provider chips sit on one line that scrolls sideways edge to edge; fields use 16px text so iOS does not zoom on focus.
 - **Touch:** on coarse pointers every button, field and icon button is at least 44px; chips 40px.
 - **Modal = bottom sheet:** full width, pinned to the bottom, 1.25rem top corners, a grab handle, slides up from below, scrolls inside up to 92% of the screen, primary buttons 48px.

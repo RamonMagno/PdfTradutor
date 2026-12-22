@@ -1,6 +1,6 @@
 # Rede: só a API (que também serve o front) publica porta para fora. O banco fica numa rede interna sem saída,
-# que só a API alcança; o Keycloak fica numa rede separada com a API, e o navegador chega ao login dele pela
-# própria API em /idp (YARP, IdentityProviderProxy). O console de administração só abre nesta máquina.
+# que só a API alcança. Não há login: quem alcança a porta 8080 usa tudo (feito para rodar na própria máquina ou
+# numa rede de confiança).
 services:
   db:
     image: postgres:17
@@ -27,24 +27,17 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      keycloak:
-        condition: service_started
     environment:
       ConnectionStrings__Db: Host=db;Database=tradutor;Username=tradutor;Password=tradutor
       Dados: /dados
       Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
-      Auth__Authority: http://keycloak:8080/idp/realms/pdftradutor # rede interna; o issuer dos tokens é http://localhost:8080/idp/... (KC_HOSTNAME)
-      Auth__ClientId: pdftradutor-web
-      Auth__ClientSecret: pdftradutor-web-dev-secret # segredo de dev, igual ao do realm: trocar em produção
-      Auth__Audience: pdftradutor-api
-      Cors__Origens: http://localhost:5173 # origens dos apps web externos, separadas por vírgula
     ports:
-      - "8080:8080" # a única porta pública: front, API e a tela de login (/idp)
+      - "8080:8080" # a única porta pública: front e API
     volumes:
       - ./dados:/dados # PDFs enviados e traduzidos, visíveis em PdfTradutor\dados no Windows
     networks:
       - dados
-      - identidade # também dá saída para a internet (provedores de IA) e para o LM Studio no host
+      - default # saída para a internet (provedores de IA) e para o LM Studio no host
     deploy:
       resources:
         limits:
@@ -54,32 +47,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
 
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
-    command: start-dev --import-realm # importa keycloak/realm-pdftradutor.json só se o realm ainda não existe
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: admin # console em http://localhost:8081/idp/admin (dev)
-      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
-      KC_HTTP_RELATIVE_PATH: /idp
-      KC_HOSTNAME: http://localhost:8080/idp # endereço que o navegador usa (pela API)
-      KC_HOSTNAME_ADMIN: http://localhost:8081/idp
-      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true" # a API fala com http://keycloak:8080 e o issuer continua localhost:8080/idp
-      KC_PROXY_HEADERS: xforwarded # só a API (YARP) e esta máquina alcançam o Keycloak
-    ports:
-      - "127.0.0.1:8081:8080" # console de administração: só nesta máquina
-    volumes:
-      - keycloak-data:/opt/keycloak/data # usuários: perder o banco muda o "sub" e esconde os dados de cada um
-      - ./keycloak/realm-pdftradutor.json:/opt/keycloak/data/import/realm-pdftradutor.json:ro
-      - ./keycloak/themes/pdftradutor:/opt/keycloak/themes/pdftradutor:ro # tela de login no visual do app
-    networks:
-      - identidade
-    restart: unless-stopped
-
 networks:
   dados:
     internal: true # sem saída e sem porta publicada: só a API fala com o banco
-  identidade:
 
 volumes:
   pgdata:
-  keycloak-data:
